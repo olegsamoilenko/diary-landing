@@ -74,6 +74,72 @@ const CommunityTable = load(
   '../components/admin/community/CommunityTable.tsx',
   ui,
 ).default
+test('reply form renders the three forum roles even with an empty system profile list and resolves actual author IDs', async () => {
+  const types = {
+    ...load('../types/community.ts'),
+    ...load('../types/moderation.ts'),
+    ...load('../types/user.ts'),
+  }
+  const constants = load('../lib/constants/community.ts', { '@/types': types })
+  const ids = { forum_admin: 23, forum_moderator: 31, nemory: 47 }
+  const lookedUp = []
+  let found = true
+  const { default: Reply, resolveReplyAuthorId } = load(
+    '../components/admin/community/ModerationAnswerTopicDialog.tsx',
+    {
+      ...ui,
+      '@/lib/constants/community': constants,
+      '@/lib/api/community': {
+        getUserByRole: async (role) => {
+          lookedUp.push(role)
+          return found ? { role, id: ids[role] } : null
+        },
+      },
+      '@/components/ui/dialog': Object.fromEntries(
+        [
+          'Dialog',
+          'DialogClose',
+          'DialogContent',
+          'DialogDescription',
+          'DialogFooter',
+          'DialogHeader',
+          'DialogTitle',
+          'DialogTrigger',
+        ].map((key) => [key, ({ children }) => children]),
+      ),
+      '@/components/ui/select': Object.fromEntries(
+        [
+          'Select',
+          'SelectContent',
+          'SelectItem',
+          'SelectTrigger',
+          'SelectValue',
+        ].map((key) => [key, ({ children }) => children]),
+      ),
+      '@/components/ui/label': { Label: tag('label') },
+      '@/components/ui/textarea': { Textarea: tag('textarea') },
+    },
+  )
+  const render = (systemUsers) =>
+    renderToStaticMarkup(
+      React.createElement(Reply, { id: 'topic', adminId: 1, systemUsers }),
+    )
+  const empty = render([])
+  for (const label of ['Адмін', 'Модератор', 'Неморі'])
+    assert.ok(empty.includes(label))
+  for (const [role, id] of Object.entries(ids))
+    assert.equal(await resolveReplyAuthorId(role, []), id)
+  assert.deepEqual(lookedUp, Object.keys(ids))
+  found = false
+  assert.equal(await resolveReplyAuthorId('nemory', []), null)
+  const author = { role: 'forum_admin', id: 101, name: 'First' }
+  assert.equal(await resolveReplyAuthorId('forum_admin', [author]), 101)
+  const several = [author, { ...author, id: 102, name: 'Second' }]
+  assert.ok(render(several).includes('Адмін · Second'))
+  assert.equal(await resolveReplyAuthorId('102', several), 102)
+  assert.equal(await resolveReplyAuthorId('forum_admin', several), null)
+  assert.equal(await resolveReplyAuthorId('999', several), null)
+})
 const CommentCard = load(
   '../components/admin/community/CommentCard.tsx',
   ui,

@@ -107,15 +107,15 @@ export const moderationTargetTypeOptions = [
 export const userRoleOptions = [
   {
     value: UserRole.NEMORY,
-    label: 'Nemory',
+    label: 'Неморі',
   },
   {
     value: UserRole.FORUM_ADMIN,
-    label: 'Admin',
+    label: 'Адмін',
   },
   {
     value: UserRole.FORUM_MODERATOR,
-    label: 'Moderator',
+    label: 'Модератор',
   },
 ]
 

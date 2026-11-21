@@ -103,7 +103,7 @@ export default function CreateSystemTopicDialog({
 
   const usersOptions = systemUsers.map((user) => ({
     value: user.id,
-    label: user.forumPublicProfile.username,
+    label: user.forumPublicProfile?.username || user.name || String(user.id),
   }))
 
   return (

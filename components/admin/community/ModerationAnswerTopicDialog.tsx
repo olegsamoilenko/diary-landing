@@ -20,11 +20,28 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { ForumModerationReason, User, UserRole } from '@/types'
-import {
-  moderationRemoveReasonOptions,
-  userRoleOptions,
-} from '@/lib/constants/community'
+import type { User } from '@/types'
+import { userRoleOptions } from '@/lib/constants/community'
+
+export async function resolveReplyAuthorId(key: string, users: User[]) {
+  const role = userRoleOptions.find((option) => option.value === key)?.value
+  let author: Pick<User, 'id' | 'role'> | null | undefined
+  if (role) {
+    const matches = users.filter((user) => user.role === role)
+    if (matches.length > 1) return null
+    author = matches[0] ?? (await getUserByRole(role))
+  } else {
+    author = users.find((user) => String(user.id) === key)
+  }
+  if (
+    !author ||
+    !Number.isSafeInteger(author.id) ||
+    author.id <= 0 ||
+    (role && author.role !== role)
+  )
+    return null
+  return author.id
+}
 
 export default function ModerationAnswerTopicDialog({
   id,
@@ -46,33 +63,56 @@ export default function ModerationAnswerTopicDialog({
   const [open, setOpen] = useState(false)
   const [answerText, setAnswerText] = useState('')
   const [error, setError] = useState<string | null>(null)
-  const [userId, setUserId] = useState<number | null>(null)
-  const [userRole, setUserRole] = useState<UserRole | undefined>(undefined)
+  const [authorKey, setAuthorKey] = useState('')
+  const [sending, setSending] = useState(false)
+
+  // Named system profiles can also be used as authors. When several profiles
+  // share a role, keep them individually selectable.
+  const roleOptions = userRoleOptions.filter(
+    (option) =>
+      systemUsers.filter((user) => user.role === option.value).length <= 1,
+  )
+  const extraAuthors = systemUsers.filter(
+    (user) => !roleOptions.some((option) => option.value === user.role),
+  )
 
   const handleAnswerTopic = async () => {
-    if (!answerText) {
-      setError('Please enter a text')
-      return
+    if (!answerText.trim() || !authorKey || sending) return
+    setError(null)
+    setSending(true)
+    try {
+      const userId = await resolveReplyAuthorId(authorKey, systemUsers)
+      if (userId == null) {
+        setError('Не вдалося знайти вибраного автора. Спробуйте ще раз.')
+        return
+      }
+      const saved = await createComment(id, {
+        content: answerText,
+        adminId,
+        userId,
+        parentCommentId,
+        replyToCommentId,
+      })
+      if (!saved) {
+        setError('Не вдалося надіслати відповідь. Текст залишився у формі.')
+        return
+      }
+      setOpen(false)
+      setAnswerText('')
+      setAuthorKey('')
+      onSuccessAddAnswerComment?.()
+    } finally {
+      setSending(false)
     }
-    await createComment(id, {
-      content: answerText,
-      adminId: adminId,
-      userId: userId as number,
-      parentCommentId: parentCommentId,
-      replyToCommentId: replyToCommentId,
-    })
-    setOpen(false)
-    setAnswerText('')
-    setUserRole(undefined)
   }
 
-  const usersOptions = systemUsers.map((user) => ({
-    value: user.id,
-    label: user.forumPublicProfile.username,
-  }))
-
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!sending) setOpen(next)
+      }}
+    >
       <DialogTrigger asChild>
         <Button size="sm" className="cursor-pointer">
           <span>Відповісти</span>
@@ -85,20 +125,36 @@ export default function ModerationAnswerTopicDialog({
             <DialogDescription></DialogDescription>
           </DialogHeader>
           <div className="mb-4 items-end">
-            <div className="mb-2">Role</div>
+            <div className="mb-2">Автор відповіді</div>
             <Select
-              value={userId ? String(userId) : undefined}
-              onValueChange={(id) => {
-                setUserId(Number(id))
+              value={authorKey}
+              disabled={sending}
+              onValueChange={(key) => {
+                setAuthorKey(key)
+                setError(null)
               }}
             >
               <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="User role" />
+                <SelectValue placeholder="Оберіть автора" />
               </SelectTrigger>
               <SelectContent>
-                {usersOptions.map((option) => (
-                  <SelectItem key={option.value} value={String(option.value)}>
+                {roleOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
                     {option.label}
+                  </SelectItem>
+                ))}
+                {extraAuthors.map((user) => (
+                  <SelectItem key={user.id} value={String(user.id)}>
+                    {[
+                      userRoleOptions.find(
+                        (option) => option.value === user.role,
+                      )?.label,
+                      user.forumPublicProfile?.username ||
+                        user.name ||
+                        String(user.id),
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -111,6 +167,7 @@ export default function ModerationAnswerTopicDialog({
             <Textarea
               id="content"
               value={answerText}
+              disabled={sending}
               onChange={(e) => {
                 setAnswerText(e.target.value)
                 setError(null)
@@ -126,12 +183,10 @@ export default function ModerationAnswerTopicDialog({
               </DialogClose>
               <Button
                 type="button"
-                onClick={async () => {
-                  await handleAnswerTopic()
-                  if (onSuccessAddAnswerComment) onSuccessAddAnswerComment()
-                }}
+                disabled={sending || !answerText.trim() || !authorKey}
+                onClick={handleAnswerTopic}
               >
-                Create
+                {sending ? 'Надсилання…' : 'Надіслати'}
               </Button>
             </DialogFooter>
           </div>
