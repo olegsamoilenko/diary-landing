@@ -104,6 +104,12 @@ export default function ReportsTable({
         {reports &&
           reports.map((raw: Report) => {
             const isOpen = expandedReportId === raw.id
+            const targetUserId =
+              raw.targetType === 'topic'
+                ? (raw.topic?.authorId ?? raw.topic?.author?.id)
+                : raw.targetType === 'comment'
+                  ? raw.comment?.authorId
+                  : undefined
             return (
               <React.Fragment key={raw.id}>
                 <TableRow
@@ -185,13 +191,14 @@ export default function ReportsTable({
                           <div className="mb-4">
                             {raw.targetType === 'topic' &&
                               raw.topic &&
+                              targetUserId != null &&
                               raw.topic.status !==
                                 ForumContentStatus.REMOVED_BY_MODERATOR && (
                                 <ModerationRemoveTopicDialog
                                   id={raw.topic.id}
                                   adminId={adminId}
                                   lang={raw.topic?.authorSettings?.lang}
-                                  targetUserId={raw.topic.authorId}
+                                  targetUserId={targetUserId}
                                   onSuccessRemoveTopic={onSuccessRemoveTopic}
                                 />
                               )}
@@ -246,139 +253,126 @@ export default function ReportsTable({
                           </div>
                         </div>
                       </div>
-                      <div className="mb-4 h-1 w-full border-t"></div>
-                      <div className="mb-4">
-                        <Button
-                          onClick={() =>
-                            loadUserRestriction(
-                              raw.targetType === 'topic' && raw.topic
-                                ? raw.topic.authorId
-                                : raw.targetType === 'comment' && raw.comment
-                                  ? raw.comment?.authorId
-                                  : 0,
-                            )
-                          }
-                        >
-                          Get user restriction
-                        </Button>
-                      </div>
-                      {userRestriction && userRestriction.isRestricted && (
-                        <div className="mb-4 flex gap-8">
-                          <div>
-                            <div>Status</div>
-                            <div>
-                              {userRestriction.isRestricted
-                                ? 'Restricted'
-                                : 'Not Restricted'}
+                      {targetUserId != null && (
+                        <>
+                          <div className="mb-4 h-1 w-full border-t"></div>
+                          <div className="mb-4">
+                            <Button
+                              onClick={() => loadUserRestriction(targetUserId)}
+                            >
+                              Get user restriction
+                            </Button>
+                          </div>
+                          {userRestriction && userRestriction.isRestricted && (
+                            <div className="mb-4 flex gap-8">
+                              <div>
+                                <div>Status</div>
+                                <div>
+                                  {userRestriction.isRestricted
+                                    ? 'Restricted'
+                                    : 'Not Restricted'}
+                                </div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>User ID</div>
+                                <div>{userRestriction.restriction.userId}</div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>Restricted By ID</div>
+                                <div>
+                                  {userRestriction.restriction.createdByAdminId}
+                                </div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>Restricted By Name</div>
+                                <div>
+                                  {
+                                    userRestriction.restriction.createdByAdmin
+                                      .name
+                                  }
+                                </div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>Type</div>
+                                <div>{userRestriction.restriction.type}</div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>Reason</div>
+                                <div>{userRestriction.restriction.reason}</div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>StartsAt</div>
+                                <div>
+                                  {new Date(
+                                    userRestriction.restriction.startsAt,
+                                  ).toLocaleString()}
+                                </div>
+                              </div>
+                              <div className="h-[40px] w-1 border-l"></div>
+                              <div>
+                                <div>EndsAt</div>
+                                <div>
+                                  {userRestriction.restriction.endsAt
+                                    ? new Date(
+                                        userRestriction.restriction.endsAt,
+                                      ).toLocaleString()
+                                    : 'null'}
+                                </div>
+                              </div>
                             </div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>User ID</div>
-                            <div>{userRestriction.restriction.userId}</div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>Restricted By ID</div>
-                            <div>
-                              {userRestriction.restriction.createdByAdminId}
-                            </div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>Restricted By Name</div>
-                            <div>
-                              {userRestriction.restriction.createdByAdmin.name}
-                            </div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>Type</div>
-                            <div>{userRestriction.restriction.type}</div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>Reason</div>
-                            <div>{userRestriction.restriction.reason}</div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>StartsAt</div>
-                            <div>
-                              {new Date(
-                                userRestriction.restriction.startsAt,
-                              ).toLocaleString()}
-                            </div>
-                          </div>
-                          <div className="h-[40px] w-1 border-l"></div>
-                          <div>
-                            <div>EndsAt</div>
-                            <div>
-                              {userRestriction.restriction.endsAt
-                                ? new Date(
-                                    userRestriction.restriction.endsAt,
-                                  ).toLocaleString()
-                                : 'null'}
-                            </div>
-                          </div>
-                        </div>
-                      )}
-                      {userRestriction && !userRestriction.isRestricted && (
-                        <div className="mb-4">Not Restricted</div>
-                      )}
-                      <div className="mb-4 h-1 w-full border-t"></div>
+                          )}
+                          {userRestriction && !userRestriction.isRestricted && (
+                            <div className="mb-4">Not Restricted</div>
+                          )}
+                          <div className="mb-4 h-1 w-full border-t"></div>
 
-                      <div className="mb-10 flex items-end gap-4">
-                        <div>
-                          <Label htmlFor="email" className="mb-2">
-                            Violation Count
-                          </Label>
-                          <Input
-                            id="violationCount"
-                            type="number"
-                            value={violationCount as number}
-                            onChange={(e) =>
-                              setViolationCount(Number(e.target.value))
-                            }
-                            placeholder="ID"
-                          />
-                        </div>
-                        <ModerationRestrictUserDialog
-                          userId={
-                            raw.targetType === 'topic' && raw.topic
-                              ? raw.topic.authorId
-                              : raw.targetType === 'comment' && raw.comment
-                                ? raw.comment.authorId
-                                : 0
-                          }
-                          adminId={adminId}
-                          lang={
-                            raw.targetType === 'topic' && raw.topic
-                              ? raw.topic.authorSettings?.lang
-                              : raw.targetType === 'comment' && raw.comment
-                                ? raw.comment?.authorSettings?.lang
-                                : 'en'
-                          }
-                          violationCount={violationCount}
-                          onSuccessRestriction={async () => {}}
-                        />
-                        <ModerationUnrestrictUser
-                          userId={
-                            raw.targetType === 'topic' && raw.topic
-                              ? raw.topic.authorId
-                              : raw.targetType === 'comment' && raw.comment
-                                ? raw.comment?.authorId
-                                : 0
-                          }
-                          adminId={adminId}
-                          onUnrestrict={async (
-                            userId: number,
-                            adminId: number,
-                          ) => {
-                            await handleUnrestrict(userId, adminId)
-                          }}
-                        />
-                      </div>
+                          <div className="mb-10 flex items-end gap-4">
+                            <div>
+                              <Label htmlFor="email" className="mb-2">
+                                Violation Count
+                              </Label>
+                              <Input
+                                id="violationCount"
+                                type="number"
+                                value={violationCount as number}
+                                onChange={(e) =>
+                                  setViolationCount(Number(e.target.value))
+                                }
+                                placeholder="ID"
+                              />
+                            </div>
+                            <ModerationRestrictUserDialog
+                              userId={targetUserId}
+                              adminId={adminId}
+                              lang={
+                                raw.targetType === 'topic' && raw.topic
+                                  ? raw.topic.authorSettings?.lang
+                                  : raw.targetType === 'comment' && raw.comment
+                                    ? raw.comment?.authorSettings?.lang
+                                    : 'en'
+                              }
+                              violationCount={violationCount}
+                              onSuccessRestriction={async () => {}}
+                            />
+                            <ModerationUnrestrictUser
+                              userId={targetUserId}
+                              adminId={adminId}
+                              onUnrestrict={async (
+                                userId: number,
+                                adminId: number,
+                              ) => {
+                                await handleUnrestrict(userId, adminId)
+                              }}
+                            />
+                          </div>
+                        </>
+                      )}
                     </TableCell>
                   </TableRow>
                 )}

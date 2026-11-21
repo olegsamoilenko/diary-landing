@@ -78,7 +78,8 @@ export default function EditSystemTopicDialog({
     topic.translations.find(({ lang }) => lang === 'pl')?.content || '',
   )
   const [plError, setPlError] = useState<string | null>(null)
-  const [userId, setUserId] = useState<number | null>(topic.author.id)
+  const authorId = topic.authorId ?? topic.author?.id
+  const [userId, setUserId] = useState<number | undefined>(authorId)
   const [topicType, setTopicType] = useState<string | undefined>(topic.type)
   const [topicCategory, setTopicCategory] = useState<string | undefined>(
     topic.category.slug,
@@ -86,12 +87,13 @@ export default function EditSystemTopicDialog({
 
   const usersOptions = systemUsers.map((user) => ({
     value: user.id,
-    label: user.forumPublicProfile.username,
+    label: user.forumPublicProfile?.username || user.name || String(user.id),
   }))
 
   const handleEditTopics = async () => {
+    if (userId == null) return
     const data = {
-      userId: userId as number,
+      userId,
       type: topicType as ForumTopicType,
       categorySlug: topicCategory as ForumCategorySlug,
       topics: [
@@ -120,6 +122,14 @@ export default function EditSystemTopicDialog({
     await editSystemTopics(topic.id, data)
     setOpen(false)
     onEdit?.()
+  }
+
+  if (authorId == null) {
+    return (
+      <span className="text-muted-foreground text-xs">
+        Редагування недоступне: у теми немає автора.
+      </span>
+    )
   }
 
   return (

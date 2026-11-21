@@ -17,6 +17,7 @@ type Point = {
   userEmail?: string
   inputCredits: number
   outputCredits: number
+  webSearchCredits?: number
 }
 type Props = {
   data: Point[]
@@ -29,12 +30,14 @@ export default function TokenStatisticsChart({ data, height = 800 }: Props) {
       (data ?? []).map((d, i) => {
         const input = d.inputCredits / 100
         const output = d.outputCredits / 100
+        const webSearch = (d.webSearchCredits ?? 0) / 100
 
         return {
           key: `${d.userUuid}-c${i}`,
           // uuid: d.userUuid,
           input: input ?? 0,
           output: output ?? 0,
+          webSearch,
           userName: d.userName,
           userEmail: d.userEmail ?? '',
         }
@@ -43,7 +46,10 @@ export default function TokenStatisticsChart({ data, height = 800 }: Props) {
   )
 
   const maxValue = useMemo(() => {
-    return Math.max(0, ...chartData.flatMap((d) => [d.input, d.output]))
+    return Math.max(
+      0,
+      ...chartData.flatMap((d) => [d.input, d.output, d.webSearch]),
+    )
   }, [chartData])
 
   return (
@@ -63,6 +69,7 @@ export default function TokenStatisticsChart({ data, height = 800 }: Props) {
           <Tooltip content={<CustomTooltip />} />
           <Bar dataKey="input" fill="#aad8e3" name="Input" />
           <Bar dataKey="output" fill="#83a6ae" name="Output" />
+          <Bar dataKey="webSearch" fill="#c5a46d" name="Web search" />
         </BarChart>
       </ResponsiveContainer>
     </div>
@@ -73,6 +80,7 @@ type ChartPoint = {
   uuid: string
   input: number
   output: number
+  webSearch: number
   userName: string
   userEmail?: string
 }
@@ -89,11 +97,15 @@ type CustomTooltipProps = {
 
 function CustomTooltip({ payload, label, active }: CustomTooltipProps) {
   if (!active || !payload || payload.length === 0) return null
-  const { userName, userEmail, input, output } = payload[0]?.payload ?? {}
+  const { userName, userEmail, input, output, webSearch } =
+    payload[0]?.payload ?? {}
   if (active) {
     return (
       <div className="custom-tooltip">
-        <p className="label">{`${input} / ${output}`}</p>
+        <p>Input tokens: {Math.round(input * 100)} credits</p>
+        <p>Output tokens: {Math.round(output * 100)} credits</p>
+        <p>Web search: {Math.round(webSearch * 100)} credits</p>
+        <p>Total: {Math.round((input + output + webSearch) * 100)} credits</p>
         <p className="intro">{userName}</p>
         <p className="desc">{userEmail ?? ''}</p>
       </div>

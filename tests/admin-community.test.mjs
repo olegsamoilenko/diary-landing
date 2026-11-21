@@ -88,6 +88,52 @@ const topic = {
   visibility: 'public',
 }
 for (const variant of ['classic', 'v2']) {
+  test(`${variant}: a system topic with a missing author relation keeps the topic list usable`, () => {
+    const EditSystemTopicDialog = load(
+      '../components/admin/community/EditSystemTopicDialog.tsx',
+      {
+        ...ui,
+        '@/components/ui/dialog': {
+          Dialog: ({ children }) => React.Children.toArray(children)[0],
+          DialogTrigger: ({ children }) => children,
+        },
+        '@/lib/constants/community': {
+          topicTypeOptions: [],
+          topicCategoryOptions: [],
+        },
+      },
+    ).default
+    const Table = load('../components/admin/community/CommunityTable.tsx', {
+      ...ui,
+      '@/components/admin/community/EditSystemTopicDialog': {
+        default: EditSystemTopicDialog,
+      },
+    }).default
+    const rows = [null, 7].map((authorId, i) => ({
+      ...topic,
+      id: 'row-' + i,
+      title: 'Topic ' + i,
+      status: 'published',
+      author: null,
+      authorId,
+      translations: [],
+    }))
+    const html = renderToStaticMarkup(
+      React.createElement(Table, {
+        variant,
+        topics: rows,
+        systemUsers: [],
+        adminId: 5,
+      }),
+    )
+    assert.ok(html.includes('Topic 0') && html.includes('Topic 1'))
+    assert.ok(html.includes('у теми немає автора'))
+    assert.equal((html.match(/>Редагувати</g) ?? []).length, 1)
+    assert.equal(
+      (html.match(/data-action="ModerationRemoveTopicDialog"/g) ?? []).length,
+      1,
+    )
+  })
   test(`${variant}: published topic retains edit, removal and delete actions`, () => {
     const html = renderToStaticMarkup(
       React.createElement(CommunityTable, {

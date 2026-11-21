@@ -2,8 +2,8 @@ import { User } from '@/types/user'
 import { Settings } from '@/types/settings'
 
 export type Topic = {
-  author: User
-  authorId: number
+  author: User | null
+  authorId: number | null
   authorProfile: AuthorProfile
   authorSettings: Settings
   category: Category
