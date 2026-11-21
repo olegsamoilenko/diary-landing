@@ -38,9 +38,11 @@ export default function ModerationEditCommentDialog({
   const [commentText, setCommentText] = useState(comment.content)
   const [error, setError] = useState<string | null>(null)
   const [userRole, setUserRole] = useState<UserRole | undefined>(
-    comment.author.role,
+    comment.author?.role,
   )
-  const [userId, setUserId] = useState<number | null>(comment.authorId)
+  const [userId, setUserId] = useState<number | null>(
+    comment.authorId ?? comment.author?.id ?? null,
+  )
 
   useEffect(() => {
     console.log('userId', userId)
@@ -51,9 +53,13 @@ export default function ModerationEditCommentDialog({
       setError('Please enter a text')
       return
     }
+    if (userId == null) {
+      setError('Не вдалося визначити автора.')
+      return
+    }
     await editComment(comment.id, {
       content: commentText,
-      userId: userId as number,
+      userId,
     })
     setOpen(false)
     setCommentText('')
@@ -61,8 +67,9 @@ export default function ModerationEditCommentDialog({
   }
 
   const handleUserRole = async (userRole: UserRole) => {
+    setUserId(null)
     const user = await getUserByRole(userRole)
-    setUserId(user.id)
+    setUserId(user?.id ?? null)
   }
 
   return (
@@ -121,6 +128,7 @@ export default function ModerationEditCommentDialog({
               </DialogClose>
               <Button
                 type="button"
+                disabled={userId == null}
                 onClick={async () => {
                   await handleEditComment()
                   if (onSuccessEditComment) onSuccessEditComment()

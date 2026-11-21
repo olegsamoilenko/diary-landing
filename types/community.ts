@@ -126,10 +126,10 @@ export enum TakeOptions {
 }
 
 export type Comment = {
-  author: User
-  authorId: number
-  authorProfile: AuthorProfile
-  authorSettings: Settings
+  author: User | null
+  authorId: number | null
+  authorProfile: AuthorProfile | null
+  authorSettings: Settings | null
   content: string
   createdAt: string | Date
   deletedAt: string | Date | null

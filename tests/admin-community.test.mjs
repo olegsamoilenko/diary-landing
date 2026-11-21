@@ -74,6 +74,53 @@ const CommunityTable = load(
   '../components/admin/community/CommunityTable.tsx',
   ui,
 ).default
+const CommentCard = load(
+  '../components/admin/community/CommentCard.tsx',
+  ui,
+).default
+for (const level of ['root', 'reply']) {
+  test(`a missing ${level} author retains the discussion and only valid actions`, () => {
+    const member = { id: 11, role: 'forum_moderator' }
+    const base = {
+      topicId: 'topic',
+      createdAt: '2026-01-01',
+      status: 'published',
+      replies: [],
+    }
+    const make = (id) => ({
+      ...base,
+      id,
+      content: 'Content-' + id,
+      author: id === level ? null : member,
+      authorId: id === level ? null : member.id,
+    })
+    const html = renderToStaticMarkup(
+      React.createElement(CommentCard, {
+        comment: { ...make('root'), replies: [make('reply')] },
+        systemUsers: [],
+        adminId: 3,
+      }),
+    )
+    assert.ok(html.includes('Content-root') && html.includes('Content-reply'))
+    assert.equal(
+      (html.match(/data-action="ModerationEditCommentDialog"/g) ?? []).length,
+      1,
+    )
+    assert.equal(
+      (html.match(/data-action="ModerationAnswerTopicDialog"/g) ?? []).length,
+      2,
+    )
+    assert.ok(
+      !html.includes(
+        `data-action="ModerationRemoveCommentDialog" data-target="${level}"`,
+      ),
+    )
+    assert.equal(
+      (html.match(/data-action="ModerationRemoveCommentDialog"/g) ?? []).length,
+      1,
+    )
+  })
+}
 const topic = {
   id: 'synthetic-topic-id',
   authorId: 7,

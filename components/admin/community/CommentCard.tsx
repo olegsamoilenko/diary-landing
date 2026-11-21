@@ -17,6 +17,13 @@ type Props = {
   systemUsers: User[]
 }
 
+function canEditComment({ author }: Comment) {
+  const role = author?.role
+  return (
+    role === 'forum_admin' || role === 'forum_moderator' || role === 'nemory'
+  )
+}
+
 export default function CommentCard({
   comment,
   adminId,
@@ -45,6 +52,7 @@ export default function CommentCard({
     setExpandedReplyId((prev) => (prev === id ? null : id))
   }
 
+  const authorId = comment.authorId ?? comment.author?.id
   const isOpenComment = expandedCommentId === comment.id
   return (
     <div
@@ -53,7 +61,7 @@ export default function CommentCard({
     >
       <div className="flex flex-wrap gap-3">
         <div>{comment.authorProfile?.username ?? 'unknown'}</div>
-        <div>{comment.author?.id}</div>
+        <div>{authorId}</div>
         <div>{comment.author?.settings?.lang}</div>
         <div>{new Date(comment.createdAt).toLocaleString()}</div>
         <div>{comment.status}</div>
@@ -63,25 +71,31 @@ export default function CommentCard({
         {comment.content}
       </div>
       <div className="mb-2 flex flex-wrap gap-3">
-        {comment.status === ForumContentStatus.PUBLISHED && (
-          <ModerationRemoveCommentDialog
-            id={comment.id}
-            adminId={adminId}
-            lang={comment.author?.settings?.lang}
-            targetUserId={comment.author?.id}
-            onSuccessRemoveComment={onSuccessRemoveComment}
-          />
-        )}
-        {comment.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
-          <ModerationRestoreCommentDialog
-            id={comment.id}
-            targetUserId={comment.author?.id}
-            onRestore={async (id: string, targetUserId: number) => {
-              await handleRestore(id, targetUserId)
-              onSuccessRestoreComment()
-            }}
-          />
-        )}
+        {authorId != null &&
+          comment.status === ForumContentStatus.PUBLISHED && (
+            <ModerationRemoveCommentDialog
+              id={comment.id}
+              adminId={adminId}
+              lang={
+                comment.author?.settings?.lang ??
+                comment.authorSettings?.lang ??
+                '—'
+              }
+              targetUserId={authorId}
+              onSuccessRemoveComment={onSuccessRemoveComment}
+            />
+          )}
+        {authorId != null &&
+          comment.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
+            <ModerationRestoreCommentDialog
+              id={comment.id}
+              targetUserId={authorId}
+              onRestore={async (id: string, targetUserId: number) => {
+                await handleRestore(id, targetUserId)
+                onSuccessRestoreComment()
+              }}
+            />
+          )}
         <ModerationAnswerTopicDialog
           id={comment.topicId}
           adminId={adminId}
@@ -89,9 +103,7 @@ export default function CommentCard({
           onSuccessAddAnswerComment={onSuccessAddAnswerComment}
           systemUsers={systemUsers}
         />
-        {(comment.author.role === 'forum_admin' ||
-          comment.author.role === 'forum_moderator' ||
-          comment.author.role === 'nemory') && (
+        {canEditComment(comment) && (
           <ModerationEditCommentDialog
             comment={comment}
             onSuccessEditComment={onSuccessEditComment}
@@ -109,6 +121,7 @@ export default function CommentCard({
         </div>
       )}
       {comment.replies.map((reply) => {
+        const replyAuthorId = reply.authorId ?? reply.author?.id
         const isOpenReply = expandedReplyId === reply.id
         return (
           <div
@@ -118,7 +131,7 @@ export default function CommentCard({
           >
             <div className="flex flex-wrap gap-3">
               <div>{reply.authorProfile?.username ?? 'unknown'}</div>
-              <div>{reply.author?.id}</div>
+              <div>{replyAuthorId}</div>
               <div>{new Date(reply.createdAt).toLocaleString()}</div>
               <div>{reply.status}</div>
             </div>
@@ -142,25 +155,31 @@ export default function CommentCard({
               {reply.content}
             </div>
             <div className="mb-2 flex flex-wrap gap-3">
-              {reply.status === ForumContentStatus.PUBLISHED && (
-                <ModerationRemoveCommentDialog
-                  id={reply.id}
-                  targetUserId={reply.author?.id}
-                  lang={reply.author?.settings?.lang}
-                  adminId={adminId}
-                  onSuccessRemoveComment={onSuccessRemoveComment}
-                />
-              )}
-              {reply.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
-                <ModerationRestoreCommentDialog
-                  id={reply.id}
-                  targetUserId={reply.author?.id}
-                  onRestore={async (id: string, targetUserId: number) => {
-                    await handleRestore(id, targetUserId)
-                    onSuccessRestoreComment()
-                  }}
-                />
-              )}
+              {replyAuthorId != null &&
+                reply.status === ForumContentStatus.PUBLISHED && (
+                  <ModerationRemoveCommentDialog
+                    id={reply.id}
+                    targetUserId={replyAuthorId}
+                    lang={
+                      reply.author?.settings?.lang ??
+                      reply.authorSettings?.lang ??
+                      '—'
+                    }
+                    adminId={adminId}
+                    onSuccessRemoveComment={onSuccessRemoveComment}
+                  />
+                )}
+              {replyAuthorId != null &&
+                reply.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
+                  <ModerationRestoreCommentDialog
+                    id={reply.id}
+                    targetUserId={replyAuthorId}
+                    onRestore={async (id: string, targetUserId: number) => {
+                      await handleRestore(id, targetUserId)
+                      onSuccessRestoreComment()
+                    }}
+                  />
+                )}
               <ModerationAnswerTopicDialog
                 id={comment.topicId}
                 adminId={adminId}
@@ -169,9 +188,7 @@ export default function CommentCard({
                 onSuccessAddAnswerComment={onSuccessAddAnswerComment}
                 systemUsers={systemUsers}
               />
-              {(reply.author.role === 'forum_admin' ||
-                reply.author.role === 'forum_moderator' ||
-                reply.author.role === 'nemory') && (
+              {canEditComment(reply) && (
                 <ModerationEditCommentDialog
                   comment={reply}
                   onSuccessEditComment={onSuccessEditComment}

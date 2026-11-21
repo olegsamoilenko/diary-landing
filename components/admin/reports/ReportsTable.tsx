@@ -108,7 +108,7 @@ export default function ReportsTable({
               raw.targetType === 'topic'
                 ? (raw.topic?.authorId ?? raw.topic?.author?.id)
                 : raw.targetType === 'comment'
-                  ? raw.comment?.authorId
+                  ? (raw.comment?.authorId ?? raw.comment?.author?.id)
                   : undefined
             return (
               <React.Fragment key={raw.id}>
@@ -204,13 +204,18 @@ export default function ReportsTable({
                               )}
                             {raw.targetType === 'comment' &&
                               raw.comment &&
+                              targetUserId != null &&
                               raw.comment.status !==
                                 ForumContentStatus.REMOVED_BY_MODERATOR && (
                                 <ModerationRemoveCommentDialog
                                   id={raw.comment.id}
                                   adminId={adminId}
-                                  lang={raw.comment.authorSettings?.lang}
-                                  targetUserId={raw.comment.authorId}
+                                  lang={
+                                    raw.comment.authorSettings?.lang ??
+                                    raw.comment.author?.settings?.lang ??
+                                    '—'
+                                  }
+                                  targetUserId={targetUserId}
                                   onSuccessRemoveComment={
                                     onSuccessRemoveComment
                                   }
@@ -354,7 +359,9 @@ export default function ReportsTable({
                                 raw.targetType === 'topic' && raw.topic
                                   ? raw.topic.authorSettings?.lang
                                   : raw.targetType === 'comment' && raw.comment
-                                    ? raw.comment?.authorSettings?.lang
+                                    ? (raw.comment?.authorSettings?.lang ??
+                                      raw.comment?.author?.settings?.lang ??
+                                      '—')
                                     : 'en'
                               }
                               violationCount={violationCount}
