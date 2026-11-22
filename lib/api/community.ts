@@ -55,6 +55,7 @@ export const getSystemUsers = async () => {
   try {
     const res = await fetch(`/api/system-users/get-system-users`, {
       method: 'GET',
+      cache: 'no-store',
       headers: { 'Content-Type': 'application/json' },
     })
 

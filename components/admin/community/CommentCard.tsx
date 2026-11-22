@@ -1,4 +1,5 @@
-import { Comment, ForumContentStatus, User } from '@/types'
+import { Comment, ForumContentStatus } from '@/types'
+import { userRoleOptions } from '@/lib/constants/community'
 import ModerationRemoveCommentDialog from '@/components/admin/community/ModerationRemoveCommentDialog'
 import ModerationRestoreCommentDialog from '@/components/admin/community/ModerationRestoreCommentDialog'
 import { restoreComment } from '@/lib/api/moderation'
@@ -14,7 +15,15 @@ type Props = {
   onSuccessRestoreComment: () => void
   onSuccessAddAnswerComment?: () => void
   onSuccessEditComment?: () => void
-  systemUsers: User[]
+}
+
+function commentAuthorLabel({ authorProfile, author }: Comment) {
+  return (
+    authorProfile?.username?.trim() ||
+    author?.forumPublicProfile?.username?.trim() ||
+    userRoleOptions.find((option) => option.value === author?.role)?.label ||
+    'Автор недоступний'
+  )
 }
 
 function canEditComment({ author }: Comment) {
@@ -31,7 +40,6 @@ export default function CommentCard({
   onSuccessRestoreComment,
   onSuccessAddAnswerComment,
   onSuccessEditComment,
-  systemUsers,
 }: Props) {
   const [expandedCommentId, setExpandedCommentId] = useState<string | null>(
     null,
@@ -60,7 +68,7 @@ export default function CommentCard({
       id={`comment-${comment.id}`}
     >
       <div className="flex flex-wrap gap-3">
-        <div>{comment.authorProfile?.username ?? 'unknown'}</div>
+        <div>{commentAuthorLabel(comment)}</div>
         <div>{authorId}</div>
         <div>{comment.author?.settings?.lang}</div>
         <div>{new Date(comment.createdAt).toLocaleString()}</div>
@@ -101,7 +109,6 @@ export default function CommentCard({
           adminId={adminId}
           parentCommentId={comment.id}
           onSuccessAddAnswerComment={onSuccessAddAnswerComment}
-          systemUsers={systemUsers}
         />
         {canEditComment(comment) && (
           <ModerationEditCommentDialog
@@ -130,7 +137,7 @@ export default function CommentCard({
             id={`comment-${reply.id}`}
           >
             <div className="flex flex-wrap gap-3">
-              <div>{reply.authorProfile?.username ?? 'unknown'}</div>
+              <div>{commentAuthorLabel(reply)}</div>
               <div>{replyAuthorId}</div>
               <div>{new Date(reply.createdAt).toLocaleString()}</div>
               <div>{reply.status}</div>
@@ -144,7 +151,7 @@ export default function CommentCard({
               >
                 <div className="flex flex-wrap gap-3 text-gray-500">
                   <div>Reply to</div>
-                  <div>{reply.replyToComment.authorProfile?.username}</div>
+                  <div>{commentAuthorLabel(reply.replyToComment)}</div>
                 </div>
                 <div className="w-full min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
                   {reply.replyToComment.content}
@@ -186,7 +193,6 @@ export default function CommentCard({
                 parentCommentId={comment.id}
                 replyToCommentId={reply.id}
                 onSuccessAddAnswerComment={onSuccessAddAnswerComment}
-                systemUsers={systemUsers}
               />
               {canEditComment(reply) && (
                 <ModerationEditCommentDialog

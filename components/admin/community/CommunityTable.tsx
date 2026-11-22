@@ -319,7 +319,6 @@ export default function CommunityTable({
                               scrollContainerRef={scrollRef}
                               topicId={raw.id}
                               adminId={adminId}
-                              systemUsers={systemUsers}
                             />
                           </div>
                         </div>

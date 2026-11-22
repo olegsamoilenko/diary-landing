@@ -74,76 +74,164 @@ const CommunityTable = load(
   '../components/admin/community/CommunityTable.tsx',
   ui,
 ).default
-test('reply form renders the three forum roles even with an empty system profile list and resolves actual author IDs', async () => {
-  const types = {
+const forumConstants = load('../lib/constants/community.ts', {
+  '@/types': {
     ...load('../types/community.ts'),
     ...load('../types/moderation.ts'),
     ...load('../types/user.ts'),
-  }
-  const constants = load('../lib/constants/community.ts', { '@/types': types })
-  const ids = { forum_admin: 23, forum_moderator: 31, nemory: 47 }
-  const lookedUp = []
-  let found = true
-  const { default: Reply, resolveReplyAuthorId } = load(
+  },
+})
+test('reply sends the selected live forum profile ID and rejects a profile replaced while typing', async () => {
+  const profile = (id, username) => ({
+    id,
+    role: 'forum_admin',
+    forumPublicProfile: {
+      userId: id,
+      username,
+      isForumEnabled: true,
+      isBanned: false,
+    },
+  })
+  let accounts = [
+    profile(4522, 'Admin'),
+    profile(4523, 'Second admin'),
+    { id: 17, role: 'forum_admin', forumPublicProfile: null },
+  ]
+  const sent = []
+  const state = []
+  let cursor, effect, lastOpen
+  const component = (props) => props.children
+  const stubs = (names) =>
+    Object.fromEntries(names.split(' ').map((key) => [key, component]))
+  const { default: Reply } = load(
     '../components/admin/community/ModerationAnswerTopicDialog.tsx',
     {
-      ...ui,
-      '@/lib/constants/community': constants,
-      '@/lib/api/community': {
-        getUserByRole: async (role) => {
-          lookedUp.push(role)
-          return found ? { role, id: ids[role] } : null
+      react: {
+        default: React,
+        useState(initial) {
+          const i = cursor++
+          if (!(i in state)) state[i] = initial
+          return [
+            state[i],
+            (value) => {
+              state[i] = value
+            },
+          ]
+        },
+        useEffect(fn, [open]) {
+          if (open !== lastOpen) effect = fn
+          lastOpen = open
         },
       },
-      '@/components/ui/dialog': Object.fromEntries(
-        [
-          'Dialog',
-          'DialogClose',
-          'DialogContent',
-          'DialogDescription',
-          'DialogFooter',
-          'DialogHeader',
-          'DialogTitle',
-          'DialogTrigger',
-        ].map((key) => [key, ({ children }) => children]),
+      ...ui,
+      '@/components/ui/dialog': stubs(
+        'Dialog DialogClose DialogContent DialogDescription DialogFooter DialogHeader DialogTitle DialogTrigger',
       ),
-      '@/components/ui/select': Object.fromEntries(
-        [
-          'Select',
-          'SelectContent',
-          'SelectItem',
-          'SelectTrigger',
-          'SelectValue',
-        ].map((key) => [key, ({ children }) => children]),
+      '@/components/ui/select': stubs(
+        'Select SelectContent SelectItem SelectTrigger SelectValue',
       ),
       '@/components/ui/label': { Label: tag('label') },
       '@/components/ui/textarea': { Textarea: tag('textarea') },
+      '@/lib/api/community': {
+        getSystemUsers: async () => accounts,
+        createComment: async (id, body) => {
+          sent.push({ id, ...body })
+          return { id: 'saved' }
+        },
+      },
     },
   )
-  const render = (systemUsers) =>
-    renderToStaticMarkup(
-      React.createElement(Reply, { id: 'topic', adminId: 1, systemUsers }),
-    )
-  const empty = render([])
-  for (const label of ['Адмін', 'Модератор', 'Неморі'])
-    assert.ok(empty.includes(label))
-  for (const [role, id] of Object.entries(ids))
-    assert.equal(await resolveReplyAuthorId(role, []), id)
-  assert.deepEqual(lookedUp, Object.keys(ids))
-  found = false
-  assert.equal(await resolveReplyAuthorId('nemory', []), null)
-  const author = { role: 'forum_admin', id: 101, name: 'First' }
-  assert.equal(await resolveReplyAuthorId('forum_admin', [author]), 101)
-  const several = [author, { ...author, id: 102, name: 'Second' }]
-  assert.ok(render(several).includes('Адмін · Second'))
-  assert.equal(await resolveReplyAuthorId('102', several), 102)
-  assert.equal(await resolveReplyAuthorId('forum_admin', several), null)
-  assert.equal(await resolveReplyAuthorId('999', several), null)
+  function render() {
+    cursor = 0
+    effect = undefined
+    const root = Reply({
+      id: 'topic',
+      adminId: 8,
+      parentCommentId: 'parent',
+      replyToCommentId: 'nested',
+    })
+    effect?.()
+    const nodes = []
+    function visit(node) {
+      if (!React.isValidElement(node)) return
+      nodes.push(node.props)
+      React.Children.forEach(node.props.children, visit)
+    }
+    visit(root)
+    return nodes
+  }
+  const tick = () => new Promise((resolve) => setImmediate(resolve))
+  render()[0].onOpenChange(true)
+  render()
+  await tick()
+  let nodes = render()
+  assert.deepEqual(
+    nodes.filter((n) => n.value && !n.onValueChange).map((n) => n.value),
+    ['4522', '4523'],
+  )
+  nodes.find((n) => n.onValueChange).onValueChange('4522')
+  nodes
+    .find((n) => n.id === 'content')
+    .onChange({ target: { value: 'Відповідь' } })
+  accounts = [profile(4600, 'Admin')]
+  await render()
+    .find((n) => n.type === 'button')
+    .onClick()
+  assert.equal(sent.length, 0)
+  nodes = render()
+  assert.equal(nodes.find((n) => n.id === 'content').value, 'Відповідь')
+  nodes.find((n) => n.onValueChange).onValueChange('4600')
+  await render()
+    .find((n) => n.type === 'button')
+    .onClick()
+  assert.deepEqual(sent, [
+    {
+      id: 'topic',
+      userId: 4600,
+      adminId: 8,
+      content: 'Відповідь',
+      parentCommentId: 'parent',
+      replyToCommentId: 'nested',
+    },
+  ])
 })
-const CommentCard = load(
-  '../components/admin/community/CommentCard.tsx',
-  ui,
-).default
+const CommentCard = load('../components/admin/community/CommentCard.tsx', {
+  ...ui,
+  '@/lib/constants/community': forumConstants,
+}).default
+test('discussion shows public names or the saved forum role for comments, replies and quoted authors', () => {
+  const base = { createdAt: '2026-01-01', replies: [], topicId: 'topic' }
+  const authored = (id, role) => ({ ...base, id, author: { id: 17, role } })
+  const html = renderToStaticMarkup(
+    React.createElement(CommentCard, {
+      adminId: 2,
+      systemUsers: [],
+      comment: {
+        ...authored('root', 'forum_moderator'),
+        replies: [
+          {
+            ...authored('reply', 'forum_admin'),
+            authorProfile: { username: ' ' },
+            replyToComment: authored('quoted', 'nemory'),
+          },
+          {
+            ...authored('named', 'forum_admin'),
+            authorProfile: { username: 'Public nickname' },
+          },
+          { ...base, id: 'orphan', author: null, authorId: null },
+        ],
+      },
+    }),
+  )
+  for (const label of [
+    'Модератор',
+    'Адмін',
+    'Неморі',
+    'Public nickname',
+    'Автор недоступний',
+  ])
+    assert.equal(html.split('>' + label + '<').length - 1, 1)
+})
 for (const level of ['root', 'reply']) {
   test(`a missing ${level} author retains the discussion and only valid actions`, () => {
     const member = { id: 11, role: 'forum_moderator' }

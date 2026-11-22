@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { logsLevelOptions } from '@/lib/constants/logs'
-import { Comment, Log, LogsLevel, TakeOptions, User } from '@/types'
+import { Comment, Log, LogsLevel, TakeOptions } from '@/types'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
 import { getLogs } from '@/lib/api/logs'
@@ -29,13 +29,11 @@ export default function Comments({
   adminId,
   scrollContainerRef,
   onSuccessAddAnswerComment,
-  systemUsers,
 }: {
   topicId: string
   adminId: number
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   onSuccessAddAnswerComment?: () => void
-  systemUsers: User[]
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -125,7 +123,6 @@ export default function Comments({
         onSuccessAddAnswerComment={() => {
           loadComments(page)
         }}
-        systemUsers={systemUsers}
       />
       <div className="my-4 flex flex-wrap items-end gap-3">
         <div className="items-end">
@@ -190,7 +187,6 @@ export default function Comments({
               onSuccessRestoreComment={() => loadComments(page)}
               onSuccessAddAnswerComment={() => loadComments(page)}
               onSuccessEditComment={() => loadComments(page)}
-              systemUsers={systemUsers}
             ></CommentCard>
           ))}
         <Pagination
