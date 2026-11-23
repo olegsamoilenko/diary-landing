@@ -8,6 +8,21 @@ import {
   UserRole,
 } from '@/types'
 
+const contentStatusLabels: Record<string, string> = {
+  published: 'Опубліковано',
+  draft: 'Чернетка',
+  pending_review: 'На перевірці',
+  hidden: 'Приховано',
+  removed: 'Видалено',
+  removed_by_moderator: 'Приховано модератором',
+  removed_by_author: 'Видалено автором',
+  deleted_by_author: 'Видалено автором',
+}
+
+export function forumContentStatusLabel(status: string) {
+  return contentStatusLabels[status] ?? status
+}
+
 export const takeCommentsOptions = [
   {
     value: TakeOptions.ALL,

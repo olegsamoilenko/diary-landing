@@ -70,10 +70,6 @@ const ui = {
     },
   },
 }
-const CommunityTable = load(
-  '../components/admin/community/CommunityTable.tsx',
-  ui,
-).default
 const forumConstants = load('../lib/constants/community.ts', {
   '@/types': {
     ...load('../types/community.ts'),
@@ -81,6 +77,12 @@ const forumConstants = load('../lib/constants/community.ts', {
     ...load('../types/user.ts'),
   },
 })
+ui['@/lib/constants/community'] = forumConstants
+ui['@/types'].ForumContentStatus.REMOVED_BY_AUTHOR = 'removed_by_author'
+const CommunityTable = load(
+  '../components/admin/community/CommunityTable.tsx',
+  ui,
+).default
 test('reply sends the selected live forum profile ID and rejects a profile replaced while typing', async () => {
   const profile = (id, username) => ({
     id,
@@ -289,6 +291,25 @@ const topic = {
   visibility: 'public',
 }
 for (const variant of ['classic', 'v2']) {
+  test(`${variant}: author-deleted topics remain identifiable and read-only`, () => {
+    const html = renderToStaticMarkup(
+      React.createElement(CommunityTable, {
+        variant,
+        topics: [
+          {
+            ...topic,
+            status: 'removed_by_author',
+            deletedAt: '2026-11-23T09:06:22Z',
+          },
+        ],
+        systemUsers: [],
+        adminId: 5,
+      }),
+    )
+    assert.match(html, /Test topic/)
+    assert.match(html, /Видалено автором/)
+    assert.doesNotMatch(html, /data-action=/)
+  })
   test(`${variant}: a system topic with a missing author relation keeps the topic list usable`, () => {
     const EditSystemTopicDialog = load(
       '../components/admin/community/EditSystemTopicDialog.tsx',

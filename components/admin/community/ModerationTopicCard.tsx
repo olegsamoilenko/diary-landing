@@ -1,5 +1,6 @@
 import { ForumContentStatus, ModerationLog, Restriction, Topic } from '@/types'
 import { JsonViewer } from '@/components/ui/JsonViewer'
+import { forumContentStatusLabel } from '@/lib/constants/community'
 import React, { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import UserLogsTable from '@/components/admin/community/UserLogsTable'
@@ -86,7 +87,7 @@ export default function ModerationTopicCard({
         <div className="h-5 w-1 border-l"></div>
         <div>
           <div>Status</div>
-          <div>{topic?.status}</div>
+          <div>{topic ? forumContentStatusLabel(topic.status) : '—'}</div>
         </div>
         <div className="h-5 w-1 border-l"></div>
         <div>

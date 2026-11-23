@@ -30,6 +30,7 @@ import ModerationUnrestrictUser from '@/components/admin/community/ModerationUnr
 import Pagination from '@/components/ui/pagination'
 import ModerationDeleteTopicDialog from '@/components/admin/community/ModerationDeleteTopicDialog'
 import EditSystemTopicDialog from '@/components/admin/community/EditSystemTopicDialog'
+import { forumContentStatusLabel } from '@/lib/constants/community'
 
 type Props = {
   variant?: 'classic' | 'v2'
@@ -136,6 +137,9 @@ export default function CommunityTable({
           topics.map((raw: Topic) => {
             const isOpen = expandedTopicId === raw.id
             const authorId = raw.authorId ?? raw.author?.id
+            const authorRemoved =
+              !!raw.deletedAt ||
+              raw.status === ForumContentStatus.REMOVED_BY_AUTHOR
             return (
               <React.Fragment key={raw.id}>
                 <TableRow
@@ -196,15 +200,7 @@ export default function CommunityTable({
                       </TableCell>
                       <TableCell className="whitespace-normal">
                         <span className="bg-muted inline-flex rounded-full px-2.5 py-1 text-xs">
-                          {(
-                            {
-                              published: 'Опубліковано',
-                              draft: 'Чернетка',
-                              pending_review: 'На перевірці',
-                              removed_by_moderator: 'Приховано',
-                              deleted_by_author: 'Видалено автором',
-                            } as Record<string, string>
-                          )[raw.status] ?? raw.status}
+                          {forumContentStatusLabel(raw.status)}
                         </span>
                         <div className="text-muted-foreground mt-2 text-xs">
                           {raw.visibility === 'public'
@@ -226,7 +222,9 @@ export default function CommunityTable({
                       <TableCell>{raw.commentsCount}</TableCell>
                       <TableCell>{raw.viewsCount}</TableCell>
                       <TableCell>{raw.likesCount}</TableCell>
-                      <TableCell>{raw.status}</TableCell>
+                      <TableCell>
+                        {forumContentStatusLabel(raw.status)}
+                      </TableCell>
                       <TableCell>{raw.visibility}</TableCell>
                     </>
                   )}
@@ -236,7 +234,7 @@ export default function CommunityTable({
                     }}
                     className="space-x-2 whitespace-normal [&_button]:mb-2"
                   >
-                    {raw.isSystem && (
+                    {!authorRemoved && raw.isSystem && (
                       <EditSystemTopicDialog
                         topic={raw}
                         adminId={adminId}
@@ -266,10 +264,12 @@ export default function CommunityTable({
                           }}
                         />
                       )}
-                    <ModerationDeleteTopicDialog
-                      id={raw.id}
-                      onSuccessDeleteTopic={onSuccessDeleteTopic}
-                    />
+                    {!authorRemoved && (
+                      <ModerationDeleteTopicDialog
+                        id={raw.id}
+                        onSuccessDeleteTopic={onSuccessDeleteTopic}
+                      />
+                    )}
                   </TableCell>
                 </TableRow>
 
@@ -315,6 +315,7 @@ export default function CommunityTable({
                             className="bg-background max-h-[1020px] overflow-auto"
                           >
                             <Comments
+                              readOnly={authorRemoved}
                               key={raw.id}
                               scrollContainerRef={scrollRef}
                               topicId={raw.id}

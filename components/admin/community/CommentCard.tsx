@@ -1,5 +1,8 @@
 import { Comment, ForumContentStatus } from '@/types'
-import { userRoleOptions } from '@/lib/constants/community'
+import {
+  forumContentStatusLabel,
+  userRoleOptions,
+} from '@/lib/constants/community'
 import ModerationRemoveCommentDialog from '@/components/admin/community/ModerationRemoveCommentDialog'
 import ModerationRestoreCommentDialog from '@/components/admin/community/ModerationRestoreCommentDialog'
 import { restoreComment } from '@/lib/api/moderation'
@@ -9,6 +12,7 @@ import ModerationAnswerTopicDialog from '@/components/admin/community/Moderation
 import ModerationEditCommentDialog from '@/components/admin/community/ModerationEditCommentDialog'
 
 type Props = {
+  readOnly?: boolean
   comment: Comment
   adminId: number
   onSuccessRemoveComment: () => void
@@ -40,6 +44,7 @@ export default function CommentCard({
   onSuccessRestoreComment,
   onSuccessAddAnswerComment,
   onSuccessEditComment,
+  readOnly = false,
 }: Props) {
   const [expandedCommentId, setExpandedCommentId] = useState<string | null>(
     null,
@@ -72,51 +77,53 @@ export default function CommentCard({
         <div>{authorId}</div>
         <div>{comment.author?.settings?.lang}</div>
         <div>{new Date(comment.createdAt).toLocaleString()}</div>
-        <div>{comment.status}</div>
+        <div>{forumContentStatusLabel(comment.status)}</div>
       </div>
       <div>{comment.id}</div>
       <div className="w-full min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
         {comment.content}
       </div>
-      <div className="mb-2 flex flex-wrap gap-3">
-        {authorId != null &&
-          comment.status === ForumContentStatus.PUBLISHED && (
-            <ModerationRemoveCommentDialog
-              id={comment.id}
-              adminId={adminId}
-              lang={
-                comment.author?.settings?.lang ??
-                comment.authorSettings?.lang ??
-                '—'
-              }
-              targetUserId={authorId}
-              onSuccessRemoveComment={onSuccessRemoveComment}
-            />
-          )}
-        {authorId != null &&
-          comment.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
-            <ModerationRestoreCommentDialog
-              id={comment.id}
-              targetUserId={authorId}
-              onRestore={async (id: string, targetUserId: number) => {
-                await handleRestore(id, targetUserId)
-                onSuccessRestoreComment()
-              }}
-            />
-          )}
-        <ModerationAnswerTopicDialog
-          id={comment.topicId}
-          adminId={adminId}
-          parentCommentId={comment.id}
-          onSuccessAddAnswerComment={onSuccessAddAnswerComment}
-        />
-        {canEditComment(comment) && (
-          <ModerationEditCommentDialog
-            comment={comment}
-            onSuccessEditComment={onSuccessEditComment}
+      {!readOnly && (
+        <div className="mb-2 flex flex-wrap gap-3">
+          {authorId != null &&
+            comment.status === ForumContentStatus.PUBLISHED && (
+              <ModerationRemoveCommentDialog
+                id={comment.id}
+                adminId={adminId}
+                lang={
+                  comment.author?.settings?.lang ??
+                  comment.authorSettings?.lang ??
+                  '—'
+                }
+                targetUserId={authorId}
+                onSuccessRemoveComment={onSuccessRemoveComment}
+              />
+            )}
+          {authorId != null &&
+            comment.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
+              <ModerationRestoreCommentDialog
+                id={comment.id}
+                targetUserId={authorId}
+                onRestore={async (id: string, targetUserId: number) => {
+                  await handleRestore(id, targetUserId)
+                  onSuccessRestoreComment()
+                }}
+              />
+            )}
+          <ModerationAnswerTopicDialog
+            id={comment.topicId}
+            adminId={adminId}
+            parentCommentId={comment.id}
+            onSuccessAddAnswerComment={onSuccessAddAnswerComment}
           />
-        )}
-      </div>
+          {canEditComment(comment) && (
+            <ModerationEditCommentDialog
+              comment={comment}
+              onSuccessEditComment={onSuccessEditComment}
+            />
+          )}
+        </div>
+      )}
       <div className="mb-2">
         <button className="underline" onClick={() => toggleComment(comment.id)}>
           Expand
@@ -140,7 +147,7 @@ export default function CommentCard({
               <div>{commentAuthorLabel(reply)}</div>
               <div>{replyAuthorId}</div>
               <div>{new Date(reply.createdAt).toLocaleString()}</div>
-              <div>{reply.status}</div>
+              <div>{forumContentStatusLabel(reply.status)}</div>
             </div>
             <div>{reply.id}</div>
             {reply.replyToComment && (
@@ -161,46 +168,48 @@ export default function CommentCard({
             <div className="w-full min-w-0 [overflow-wrap:anywhere] whitespace-pre-wrap">
               {reply.content}
             </div>
-            <div className="mb-2 flex flex-wrap gap-3">
-              {replyAuthorId != null &&
-                reply.status === ForumContentStatus.PUBLISHED && (
-                  <ModerationRemoveCommentDialog
-                    id={reply.id}
-                    targetUserId={replyAuthorId}
-                    lang={
-                      reply.author?.settings?.lang ??
-                      reply.authorSettings?.lang ??
-                      '—'
-                    }
-                    adminId={adminId}
-                    onSuccessRemoveComment={onSuccessRemoveComment}
-                  />
-                )}
-              {replyAuthorId != null &&
-                reply.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
-                  <ModerationRestoreCommentDialog
-                    id={reply.id}
-                    targetUserId={replyAuthorId}
-                    onRestore={async (id: string, targetUserId: number) => {
-                      await handleRestore(id, targetUserId)
-                      onSuccessRestoreComment()
-                    }}
-                  />
-                )}
-              <ModerationAnswerTopicDialog
-                id={comment.topicId}
-                adminId={adminId}
-                parentCommentId={comment.id}
-                replyToCommentId={reply.id}
-                onSuccessAddAnswerComment={onSuccessAddAnswerComment}
-              />
-              {canEditComment(reply) && (
-                <ModerationEditCommentDialog
-                  comment={reply}
-                  onSuccessEditComment={onSuccessEditComment}
+            {!readOnly && (
+              <div className="mb-2 flex flex-wrap gap-3">
+                {replyAuthorId != null &&
+                  reply.status === ForumContentStatus.PUBLISHED && (
+                    <ModerationRemoveCommentDialog
+                      id={reply.id}
+                      targetUserId={replyAuthorId}
+                      lang={
+                        reply.author?.settings?.lang ??
+                        reply.authorSettings?.lang ??
+                        '—'
+                      }
+                      adminId={adminId}
+                      onSuccessRemoveComment={onSuccessRemoveComment}
+                    />
+                  )}
+                {replyAuthorId != null &&
+                  reply.status === ForumContentStatus.REMOVED_BY_MODERATOR && (
+                    <ModerationRestoreCommentDialog
+                      id={reply.id}
+                      targetUserId={replyAuthorId}
+                      onRestore={async (id: string, targetUserId: number) => {
+                        await handleRestore(id, targetUserId)
+                        onSuccessRestoreComment()
+                      }}
+                    />
+                  )}
+                <ModerationAnswerTopicDialog
+                  id={comment.topicId}
+                  adminId={adminId}
+                  parentCommentId={comment.id}
+                  replyToCommentId={reply.id}
+                  onSuccessAddAnswerComment={onSuccessAddAnswerComment}
                 />
-              )}
-            </div>
+                {canEditComment(reply) && (
+                  <ModerationEditCommentDialog
+                    comment={reply}
+                    onSuccessEditComment={onSuccessEditComment}
+                  />
+                )}
+              </div>
+            )}
             <div className="mb-2">
               <button
                 className="underline"

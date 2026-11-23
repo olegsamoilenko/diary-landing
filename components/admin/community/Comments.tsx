@@ -29,11 +29,13 @@ export default function Comments({
   adminId,
   scrollContainerRef,
   onSuccessAddAnswerComment,
+  readOnly = false,
 }: {
   topicId: string
   adminId: number
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   onSuccessAddAnswerComment?: () => void
+  readOnly?: boolean
 }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -117,13 +119,15 @@ export default function Comments({
   return (
     <div>
       <h3 className="mb-4 text-lg font-semibold">Коментарі</h3>
-      <ModerationAnswerTopicDialog
-        id={topicId}
-        adminId={adminId}
-        onSuccessAddAnswerComment={() => {
-          loadComments(page)
-        }}
-      />
+      {!readOnly && (
+        <ModerationAnswerTopicDialog
+          id={topicId}
+          adminId={adminId}
+          onSuccessAddAnswerComment={() => {
+            loadComments(page)
+          }}
+        />
+      )}
       <div className="my-4 flex flex-wrap items-end gap-3">
         <div className="items-end">
           <div className="mb-2">Take</div>
@@ -180,6 +184,7 @@ export default function Comments({
           commentsResp.items.length > 0 &&
           commentsResp.items.map((comment) => (
             <CommentCard
+              readOnly={readOnly}
               key={comment.id}
               comment={comment}
               adminId={adminId}
