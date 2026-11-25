@@ -6,7 +6,8 @@ modern design. Keep V1 available until its retirement is explicitly requested.
 - `/admin-v2` is its own Dashboard, not a redirect.
 - The sidebar has a separate Dashboard and a **Користувачі** section:
   - `/admin-v2/new-users` — Нові користувачі.
-  - `/admin-v2/users-activity` — Активність користувачів.
+  - `/admin-v2/user-profile` — Профіль користувача. Пошук за ID, email або UUID, коротке зведення, JSON-дані й логи.
+  - `/admin-v2/users-activity` — Активність користувачів. Графік показує унікальні повернення після дня реєстрації. За вибраний календарний день за Києвом таблиця показує відкриття та денні й загальні лічильники. У розгорнутому рядку дії прив’язані за часом до останнього зафіксованого відкриття цього дня. Для збірки 284 стартові запити однієї сесії рахуються як одне відкриття.
   - `/admin-v2/users-statistics` — Статистика користувачів.
   - `/admin-v2/observations` — Спостереження.
 - Activity shows distinct returning users per Kyiv calendar day using identified
@@ -25,6 +26,8 @@ modern design. Keep V1 available until its retirement is explicitly requested.
 - The sidebar mark is copied unchanged from the active mobile brand asset
   `diary-front/assets/images/logo/nemory-concept-b-v2.svg` to
   `public/assets/nemory-mark-v2.svg` (user correction, 22 October).
+
+The profile page uses the short table from New users and resolves the same V2 plan. It reads server-side records one table and at most 50 rows at a time through admin-JWT endpoints. Profile sections include credit usage and ledger movements, purchases, plans, sessions, activity, and Community data. Client logs use the resolved UUID and HTTP logs use the resolved numeric ID. Authentication secrets, raw provider purchase payloads, and private message bodies are excluded. Journal entries and their capsules remain on the device.
 
 Validation: TypeScript and scoped lint passed; 16 middleware authorization
 cases covered V1/V2, anonymous/inactive/wrong-type and active-admin sessions.

@@ -6,6 +6,10 @@ import type {
   NewUsersPageResult,
   NewUsersDay,
   AdminUserOverview,
+  AdminUserProfile,
+  AdminUserDatasetPage,
+  ReturningUsersDayResult,
+  ReturningUsersSort,
 } from '@/types/user'
 
 export function getAdminUserOverview(signal?: AbortSignal) {
@@ -26,6 +30,19 @@ export function getReturningUsersDays(
   const params = new URLSearchParams({ from, to })
   return apiFetch<{ days: ReturningUsersDay[]; timezone: string }>(
     `/api/users/admin-returning-users/days?${params}`,
+    { signal, toastOnError: false, cache: 'no-store' },
+  )
+}
+
+export function getReturningUsersForDay(
+  date: string,
+  sort: ReturningUsersSort,
+  page: number,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({ date, sort, page: String(page) })
+  return apiFetch<ReturningUsersDayResult>(
+    `/api/users/admin-returning-users/day?${params}`,
     { signal, toastOnError: false, cache: 'no-store' },
   )
 }
@@ -80,6 +97,31 @@ export function getAdminUserDetails(id: number, signal?: AbortSignal) {
     signal,
     toastOnError: false,
   })
+}
+
+export function findAdminUserProfile(
+  lookup: Partial<Record<'id' | 'email' | 'uuid', string>>,
+  signal?: AbortSignal,
+) {
+  return apiFetch<AdminUserProfile>('/api/users/admin-profile/search', {
+    method: 'POST',
+    body: JSON.stringify(lookup),
+    signal,
+    cache: 'no-store',
+    toastOnError: false,
+  })
+}
+
+export function getAdminUserDataset(
+  userId: number,
+  key: string,
+  page: number,
+  signal?: AbortSignal,
+) {
+  return apiFetch<AdminUserDatasetPage>(
+    `/api/users/admin-profile/${userId}/tables/${encodeURIComponent(key)}?page=${page}`,
+    { signal, cache: 'no-store', toastOnError: false },
+  )
 }
 
 export const getUser = async (

@@ -57,12 +57,14 @@ export default function AdminPeriodFilter({
       <DatePicker
         label="Від"
         placeholder="Початок періоду"
+        locale="uk-UA"
         date={from}
         setDateAction={onFromChange}
       />
       <DatePicker
         label="До"
         placeholder="Кінець періоду"
+        locale="uk-UA"
         date={to}
         setDateAction={onToChange}
       />

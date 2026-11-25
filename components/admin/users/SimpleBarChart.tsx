@@ -5,6 +5,7 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -30,6 +31,8 @@ type Props = {
   series?: Series[]
   formatValue?: (value: number) => string
   allowDecimals?: boolean
+  selectedDay?: string
+  onSelectDay?: (date: string) => void
 }
 
 export default function SimpleBarChart({
@@ -43,6 +46,8 @@ export default function SimpleBarChart({
   series,
   formatValue = (value) => value.toLocaleString('uk-UA'),
   allowDecimals = false,
+  selectedDay,
+  onSelectDay,
 }: Props) {
   const gradientId = useId().replace(/:/g, '')
   const chartData = useMemo(
@@ -61,7 +66,7 @@ export default function SimpleBarChart({
     return (
       <div
         className="w-full min-w-0"
-        role={series ? 'group' : 'img'}
+        role={series || onSelectDay ? 'group' : 'img'}
         aria-label={
           ariaLabel ??
           `${barName}: ${formatValue(data.reduce((sum, point) => sum + point.count, 0))} за вибраний період`
@@ -170,7 +175,24 @@ export default function SimpleBarChart({
                 maxBarSize={52}
                 isAnimationActive={false}
                 activeBar={{ fill: item.color }}
-              />
+                cursor={onSelectDay ? 'pointer' : undefined}
+                onClick={
+                  onSelectDay
+                    ? (_, index) => {
+                        const date = chartData[index]?.x
+                        if (typeof date === 'string') onSelectDay(date)
+                      }
+                    : undefined
+                }
+              >
+                {selectedDay &&
+                  chartData.map((point) => (
+                    <Cell
+                      key={String(point.x)}
+                      opacity={point.x === selectedDay ? 1 : 0.48}
+                    />
+                  ))}
+              </Bar>
             ))}
           </BarChart>
         </ResponsiveContainer>

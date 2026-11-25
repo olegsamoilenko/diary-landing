@@ -16,6 +16,7 @@ type DatePickerProps = {
   label: string
   placeholder: string
   date: Date | undefined
+  locale?: string
   setDateAction: (date: Date | undefined) => void
 }
 
@@ -23,6 +24,7 @@ export function DatePicker({
   label,
   placeholder,
   date,
+  locale,
   setDateAction,
 }: DatePickerProps) {
   const [open, setOpen] = React.useState(false)
@@ -40,7 +42,7 @@ export function DatePicker({
             id={id}
             className="w-48 justify-between font-normal"
           >
-            {date ? date.toLocaleDateString() : placeholder}
+            {date ? date.toLocaleDateString(locale) : placeholder}
             <ChevronDownIcon />
           </Button>
         </PopoverTrigger>

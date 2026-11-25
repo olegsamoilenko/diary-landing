@@ -20,6 +20,12 @@ const navItems: AdminNavItem[] = [
     section: 'Користувачі',
   },
   {
+    href: '/admin-v2/user-profile',
+    label: 'Профіль користувача',
+    icon: 'users',
+    section: 'Користувачі',
+  },
+  {
     href: '/admin-v2/users-activity',
     label: 'Активність користувачів',
     icon: 'activity',

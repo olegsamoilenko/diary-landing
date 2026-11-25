@@ -11,12 +11,13 @@ import {
 } from '@/components/ui/select'
 import { Input } from '@/components/ui/input'
 import { logsLevelOptions } from '@/lib/constants/logs'
-import { Log, LogsLevel } from '@/types'
+import { Log, LogsLevel, ServerLog } from '@/types'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
-import { getLogs } from '@/lib/api/logs'
+import { getLogs, getServerLogs } from '@/lib/api/logs'
 import { getErrorMessage } from '@/lib/errors'
 import AllLogsTable from '@/components/admin/logs/AllLogsTable'
+import ServerLogsTable from '@/components/admin/logs/ServerLogsTable'
 import Pagination from '@/components/ui/pagination'
 
 function defaultStart() {
@@ -36,10 +37,12 @@ export default function UserLogs({
   userUuid,
   scrollContainerRef,
   initialStartDate,
+  serverUserId,
 }: {
   userUuid: string
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   initialStartDate?: Date
+  serverUserId?: number
 }) {
   const [startDate, setStartDate] = useState<Date | undefined>(
     () => initialStartDate ?? defaultStart(),
@@ -58,10 +61,13 @@ export default function UserLogs({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [logs, setLogs] = useState<{
-    logs: Log[]
+    records:
+      | { source: 'client'; logs: Log[] }
+      | { source: 'server'; logs: ServerLog[] }
     page: number
     pageCount: number
   } | null>(null)
+  const inputSuffix = `${userUuid}-${serverUserId ? 'server' : 'client'}`
 
   useEffect(() => {
     let current = true
@@ -72,16 +78,39 @@ export default function UserLogs({
       setLoading(false)
       return
     }
-    getLogs(
-      filters.startDate,
-      filters.endDate,
-      filters.level,
-      undefined,
-      userUuid,
-      filters.search,
-      page,
-      50,
-    )
+    const load = serverUserId
+      ? getServerLogs(
+          filters.startDate,
+          filters.endDate,
+          filters.level,
+          serverUserId,
+          undefined,
+          page,
+          50,
+        ).then(
+          (result) =>
+            result && {
+              ...result,
+              records: { source: 'server' as const, logs: result.logs },
+            },
+        )
+      : getLogs(
+          filters.startDate,
+          filters.endDate,
+          filters.level,
+          undefined,
+          userUuid,
+          filters.search,
+          page,
+          50,
+        ).then(
+          (result) =>
+            result && {
+              ...result,
+              records: { source: 'client' as const, logs: result.logs },
+            },
+        )
+    load
       .then((result) => {
         if (!current) return
         if (!result || !Array.isArray(result.logs))
@@ -97,11 +126,13 @@ export default function UserLogs({
     return () => {
       current = false
     }
-  }, [userUuid, page, filters, attempt])
+  }, [userUuid, serverUserId, page, filters, attempt])
 
   return (
     <div className="min-w-0">
-      <h3 className="mb-4 text-lg font-semibold">Логи користувача</h3>
+      <h3 className="mb-4 text-lg font-semibold">
+        {serverUserId ? 'Серверні HTTP-логи' : 'Логи користувача'}
+      </h3>
       <form
         className="mb-5 flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -127,12 +158,12 @@ export default function UserLogs({
           setDateAction={setEndDate}
         />
         <div className="flex flex-col gap-3">
-          <Label htmlFor={`log-level-${userUuid}`}>Рівень</Label>
+          <Label htmlFor={`log-level-${inputSuffix}`}>Рівень</Label>
           <Select
             value={level}
             onValueChange={(value) => setLevel(value as LogsLevel)}
           >
-            <SelectTrigger id={`log-level-${userUuid}`} className="w-36">
+            <SelectTrigger id={`log-level-${inputSuffix}`} className="w-36">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -144,14 +175,16 @@ export default function UserLogs({
             </SelectContent>
           </Select>
         </div>
-        <div className="flex flex-col gap-3">
-          <Label htmlFor={`log-search-${userUuid}`}>Пошук</Label>
-          <Input
-            id={`log-search-${userUuid}`}
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
+        {!serverUserId && (
+          <div className="flex flex-col gap-3">
+            <Label htmlFor={`log-search-${inputSuffix}`}>Пошук</Label>
+            <Input
+              id={`log-search-${inputSuffix}`}
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+        )}
         <Button type="submit" disabled={loading}>
           Показати
         </Button>
@@ -174,9 +207,13 @@ export default function UserLogs({
       )}
       {!loading && logs && (
         <>
-          {logs.logs.length ? (
+          {logs.records.logs.length ? (
             <div className="max-h-[600px] overflow-auto">
-              <AllLogsTable logs={logs.logs} />
+              {logs.records.source === 'server' ? (
+                <ServerLogsTable logs={logs.records.logs} />
+              ) : (
+                <AllLogsTable logs={logs.records.logs} />
+              )}
             </div>
           ) : (
             <p className="text-muted-foreground py-4">

@@ -138,6 +138,49 @@ export type AnalysisCounts = {
 export type NewUsersPageResult = Omit<GetAllUsersResp, 'users'> & {
   users: AdminUserSummary[]
 }
+
+export type ReturningUserAction =
+  | 'entries'
+  | 'dialogs'
+  | 'checkins'
+  | 'checkinDialogs'
+  | keyof PlannerCreatedCounts
+
+export type ReturningUserEvent = {
+  type: ReturningUserAction
+  at: string
+  hasAiAnalysis: boolean | null
+}
+
+export type ReturningUser = AdminUserSummary & {
+  firstVisitAt: string
+  eventCount: number
+  counts: Partial<Record<ReturningUserAction, number>>
+  dayAnalysis: Record<'entries' | 'checkins', AnalysisCounts>
+  visits: { openedAt: string; actions: ReturningUserEvent[] }[]
+  actionsBeforeFirstVisit: ReturningUserEvent[]
+}
+
+export type ReturningUsersSort = 'visit' | 'events'
+
+export type ReturningUsersDayResult = Omit<GetAllUsersResp, 'users'> & {
+  users: ReturningUser[]
+  timezone: string
+  totalVisits: number
+  hasUnidentifiedLegacyVisits: boolean
+}
+
+export type AdminUserProfile = {
+  summary: AdminUserSummary
+  profile: Record<string, unknown>
+  datasets: { key: string; label: string }[]
+}
+
+export type AdminUserDatasetPage = {
+  rows: Record<string, unknown>[]
+  page: number
+  hasNext: boolean
+}
 export type NewUsersDay = {
   date: string
   total: number

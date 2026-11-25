@@ -3,13 +3,159 @@
 import { useEffect, useState } from 'react'
 import AdminPageHeader from '@/components/admin/AdminPageHeader'
 import AdminPeriodFilter from '@/components/admin/AdminPeriodFilter'
+import AllUsersTable from '@/components/admin/admins/AllUsersTable'
 import SimpleBarChart from '@/components/admin/users/SimpleBarChart'
-import { getReturningUsersDays, type ReturningUsersDay } from '@/lib/api/users'
+import { Button } from '@/components/ui/button'
+import Pagination from '@/components/ui/pagination'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  getReturningUsersDays,
+  getReturningUsersForDay,
+  type ReturningUsersDay,
+} from '@/lib/api/users'
 import { getErrorMessage } from '@/lib/errors'
 import {
   dateInputValue,
   defaultRegistrationPeriod,
 } from '@/lib/utils/adminDates'
+import type { ReturningUsersDayResult, ReturningUsersSort } from '@/types/user'
+
+function formatDay(date: string) {
+  return date.split('-').reverse().join('.')
+}
+
+function DailyVisitors({ date }: { date: string }) {
+  const [sort, setSort] = useState<ReturningUsersSort>('visit')
+  const [page, setPage] = useState(1)
+  const [result, setResult] = useState<ReturningUsersDayResult | null>(null)
+  const [error, setError] = useState('')
+  const [retry, setRetry] = useState(0)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    setResult(null)
+    setError('')
+    getReturningUsersForDay(date, sort, page, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return
+        if (!Array.isArray(data?.users))
+          throw new Error('Не вдалося прочитати список користувачів.')
+        if (page > data.pageCount) {
+          setPage(data.pageCount)
+          return
+        }
+        setResult(data)
+      })
+      .catch((err) => {
+        if (!controller.signal.aborted) setError(getErrorMessage(err))
+      })
+    return () => controller.abort()
+  }, [date, sort, page, retry])
+
+  return (
+    <section
+      aria-labelledby="daily-visitors-title"
+      className="bg-card min-w-0 overflow-hidden rounded-2xl border shadow-sm"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b p-5">
+        <div>
+          <h2 id="daily-visitors-title" className="text-lg font-semibold">
+            Користувачі за {formatDay(date)}
+          </h2>
+          {result && (
+            <p className="mt-1 flex flex-wrap gap-x-4 text-sm tabular-nums">
+              <span>
+                Користувачів{' '}
+                <strong>{result.total.toLocaleString('uk-UA')}</strong>
+              </span>
+              <span>
+                Відкриттів{' '}
+                <strong>{result.totalVisits.toLocaleString('uk-UA')}</strong>
+              </span>
+            </p>
+          )}
+          <p className="text-muted-foreground mt-1 text-sm">
+            У таблиці час першого відкриття за Києвом. Розкрийте рядок, щоб
+            побачити дії після кожного відкриття.
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Розбивка для записів і чекінів · з AI-аналізом / без AI-аналізу /
+            невідомо
+          </p>
+          {result?.hasUnidentifiedLegacyVisits && (
+            <p className="text-muted-foreground mt-1 text-xs">
+              У частини запусків версії 284 бракує ідентифікатора сесії, тому
+              відкриттів могло бути більше.
+            </p>
+          )}
+        </div>
+        <Select
+          value={sort}
+          onValueChange={(value: ReturningUsersSort) => {
+            setSort(value)
+            setPage(1)
+          }}
+        >
+          <SelectTrigger aria-label="Сортування користувачів">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="visit">За часом відкриття</SelectItem>
+            <SelectItem value="events">За кількістю дій</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      {error ? (
+        <div className="flex flex-wrap items-center gap-3 p-5">
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+          <Button
+            variant="outline"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            Повторити
+          </Button>
+        </div>
+      ) : !result ? (
+        <p role="status" className="text-muted-foreground p-5">
+          Завантаження користувачів…
+        </p>
+      ) : result.users.length ? (
+        <>
+          <AllUsersTable
+            users={result.users}
+            variant="v2"
+            activityTimezone={result.timezone}
+          />
+          {result.pageCount > 1 && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5">
+              <span className="text-muted-foreground text-xs">
+                Сторінка {result.page} з {result.pageCount}
+              </span>
+              <Pagination
+                page={result.page}
+                pageCount={result.pageCount}
+                isComponent
+                onPress={setPage}
+              />
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="text-muted-foreground p-5">
+          Цього дня повернень не зафіксовано.
+        </p>
+      )}
+    </section>
+  )
+}
 
 export default function UsersActivityPage() {
   const [initial] = useState(defaultRegistrationPeriod)
@@ -20,6 +166,7 @@ export default function UsersActivityPage() {
     to: dateInputValue(initial.to),
   }))
   const [days, setDays] = useState<ReturningUsersDay[]>([])
+  const [selectedDay, setSelectedDay] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
@@ -49,6 +196,7 @@ export default function UsersActivityPage() {
       return
     }
     setFormError('')
+    setSelectedDay('')
     setPeriod({ from: dateInputValue(from), to: dateInputValue(to) })
   }
 
@@ -68,9 +216,9 @@ export default function UsersActivityPage() {
         <div className="border-b p-5">
           <h2 className="text-lg font-semibold">Повернення за днями</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Рахуємо користувача один раз за день, якщо він відкрив застосунок
-            або повернувся до нього з фону після дня реєстрації. Доступні
-            останні 30 днів.
+            Рахуємо зафіксовані відкриття після дня реєстрації, один раз на
+            користувача за день. Оберіть день на графіку, щоб переглянути
+            користувачів. Доступні останні 30 днів.
           </p>
         </div>
         {loading ? (
@@ -87,18 +235,35 @@ export default function UsersActivityPage() {
               variant="v2"
               barName="Користувачів"
               ariaLabel="Кількість користувачів, які повернулися, за кожен день"
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
               formatTick={(date) =>
                 date.slice(5).split('-').reverse().join('.')
               }
               data={[...days].reverse().map(({ date, count }) => ({
                 date,
                 count,
-                label: date.split('-').reverse().join('.'),
+                label: formatDay(date),
               }))}
             />
+            <Select value={selectedDay} onValueChange={setSelectedDay}>
+              <SelectTrigger aria-label="Вибрати день для таблиці">
+                <SelectValue placeholder="Оберіть день" />
+              </SelectTrigger>
+              <SelectContent>
+                {days.map(({ date, count }) => (
+                  <SelectItem key={date} value={date}>
+                    {formatDay(date)} · {count.toLocaleString('uk-UA')}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         )}
       </section>
+      {!loading && !error && selectedDay && (
+        <DailyVisitors key={selectedDay} date={selectedDay} />
+      )}
     </div>
   )
 }
