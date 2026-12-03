@@ -32,6 +32,12 @@ const navItems: AdminNavItem[] = [
     section: 'Користувачі',
   },
   {
+    href: '/admin-v2/events',
+    label: 'Статистика подій',
+    icon: 'activity',
+    section: 'Користувачі',
+  },
+  {
     href: '/admin-v2/observations',
     label: 'Спостереження',
     icon: 'observations',

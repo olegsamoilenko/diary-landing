@@ -12,7 +12,10 @@ import type { User } from '@/types'
 import { JsonViewer } from '@/components/ui/JsonViewer'
 import { formatAcquisitionSource } from '@/lib/utils/formatAcquisitionSource'
 import UserLogs from '@/components/admin/user-list/UserLogs'
-import { plannerCreationColumns } from '@/lib/utils/userCreationStats'
+import {
+  actionNames,
+  plannerCreationColumns,
+} from '@/lib/utils/userCreationStats'
 import type {
   AdminUserSummary,
   AnalysisCounts,
@@ -24,9 +27,14 @@ import { Button } from '@/components/ui/button'
 import { ChevronDown } from 'lucide-react'
 import AdminUserDetails from '@/components/admin/user-list/AdminUserDetails'
 import { formatAdminDate } from '@/lib/utils/adminDates'
+import JourneyProgressCell from '@/components/admin/user-list/JourneyProgressCell'
+import type { JourneyProgress } from '@/types/user'
 
 type Props = {
-  users: (User | AdminUserSummary | ReturningUser)[]
+  users: ((User | AdminUserSummary | ReturningUser) & {
+    journeyProgress?: JourneyProgress
+  })[]
+  showJourney?: boolean
   variant?: 'classic' | 'v2'
   expandable?: boolean
   activityTimezone?: string
@@ -34,19 +42,6 @@ type Props = {
 }
 
 const analysisLegend = 'З аналізом / без аналізу / без ознаки'
-const actionNames: Record<ReturningUserAction, string> = {
-  entries: 'Запис',
-  dialogs: 'Репліка в діалозі запису',
-  checkins: 'Чекін',
-  checkinDialogs: 'Репліка в діалозі чекіну',
-  goal: 'Ціль',
-  event: 'Подія в планері',
-  task: 'Завдання',
-  reminder: 'Нагадування',
-  habit: 'Звичка',
-  checklist: 'Чекліст',
-  note: 'Нотатка',
-}
 
 function VisitActivity({
   user,
@@ -136,6 +131,7 @@ export default function AllUsersTable({
   variant = 'classic',
   expandable = true,
   activityTimezone,
+  showJourney = false,
 }: Props) {
   const [expandedUserId, setExpandedUserId] = useState<number | null>(null)
 
@@ -157,13 +153,16 @@ export default function AllUsersTable({
     const columns = visitTime
       ? [56, 128, 106, 64, 122, 100, 505, 130, 140]
       : [72, 160, 130, 80, 510, 160, 220]
+    if (showJourney) columns.splice(columns.length - 2, 0, 200)
     const widths = expandable ? [48, ...columns] : columns
     return (
       <Table
         className={
           visitTime
             ? 'min-w-[1400px] table-fixed'
-            : 'min-w-[1380px] table-fixed'
+            : showJourney
+              ? 'min-w-[1580px] table-fixed'
+              : 'min-w-[1380px] table-fixed'
         }
       >
         <colgroup>
@@ -183,6 +182,7 @@ export default function AllUsersTable({
               visitTime
                 ? 'Створення сутностей · за день / усього'
                 : 'Створення сутностей',
+              ...(showJourney ? ['Онбординг і тур'] : []),
               'Реєстрація · Київ',
               'Джерело',
             ].map((label, i) => (
@@ -374,6 +374,11 @@ export default function AllUsersTable({
                       ))}
                     </div>
                   </TableCell>
+                  {showJourney && (
+                    <TableCell className="pt-4">
+                      <JourneyProgressCell progress={user.journeyProgress} />
+                    </TableCell>
+                  )}
                   <TableCell className="pt-4 whitespace-normal tabular-nums">
                     {formatAdminDate(user.createdAt)}
                   </TableCell>

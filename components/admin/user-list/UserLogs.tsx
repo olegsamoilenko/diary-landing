@@ -19,6 +19,8 @@ import { getErrorMessage } from '@/lib/errors'
 import AllLogsTable from '@/components/admin/logs/AllLogsTable'
 import ServerLogsTable from '@/components/admin/logs/ServerLogsTable'
 import Pagination from '@/components/ui/pagination'
+import EventNameSelect from '@/components/admin/EventNameSelect'
+import type { EventCount } from '@/types/user'
 
 function defaultStart() {
   const date = new Date()
@@ -37,17 +39,25 @@ export default function UserLogs({
   userUuid,
   scrollContainerRef,
   initialStartDate,
+  initialEndDate,
+  profileId,
   serverUserId,
 }: {
   userUuid: string
   scrollContainerRef?: RefObject<HTMLDivElement | null>
   initialStartDate?: Date
+  initialEndDate?: Date
+  profileId?: number
   serverUserId?: number
 }) {
   const [startDate, setStartDate] = useState<Date | undefined>(
     () => initialStartDate ?? defaultStart(),
   )
-  const [endDate, setEndDate] = useState<Date | undefined>(defaultEnd)
+  const [endDate, setEndDate] = useState<Date | undefined>(
+    () => initialEndDate ?? defaultEnd(),
+  )
+  const [eventName, setEventName] = useState<string | null>(null)
+  const [eventCounts, setEventCounts] = useState<EventCount[]>([])
   const [level, setLevel] = useState<LogsLevel>(LogsLevel.ALL)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -103,6 +113,7 @@ export default function UserLogs({
           filters.search,
           page,
           50,
+          profileId ? { id: profileId, event: eventName } : undefined,
         ).then(
           (result) =>
             result && {
@@ -115,6 +126,7 @@ export default function UserLogs({
         if (!current) return
         if (!result || !Array.isArray(result.logs))
           throw new Error('Не вдалося завантажити логи.')
+        if (profileId) setEventCounts(result.eventCounts ?? [])
         setLogs(result)
       })
       .catch((err) => {
@@ -126,7 +138,7 @@ export default function UserLogs({
     return () => {
       current = false
     }
-  }, [userUuid, serverUserId, page, filters, attempt])
+  }, [userUuid, serverUserId, profileId, eventName, page, filters, attempt])
 
   return (
     <div className="min-w-0">
@@ -142,6 +154,13 @@ export default function UserLogs({
             return
           }
           setPage(1)
+          if (
+            startDate.getTime() !== filters.startDate?.getTime() ||
+            endDate.getTime() !== filters.endDate?.getTime()
+          ) {
+            setEventName(null)
+            setEventCounts([])
+          }
           setFilters({ startDate, endDate, level, search })
         }}
       >
@@ -189,6 +208,18 @@ export default function UserLogs({
           Показати
         </Button>
       </form>
+      {profileId && (
+        <div className="mb-4">
+          <EventNameSelect
+            rows={eventCounts}
+            value={eventName}
+            onChange={(value) => {
+              setEventName(value)
+              setPage(1)
+            }}
+          />
+        </div>
+      )}
       {loading && (
         <p role="status" className="text-muted-foreground py-4">
           Завантаження логів…

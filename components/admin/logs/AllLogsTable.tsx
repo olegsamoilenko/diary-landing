@@ -10,6 +10,7 @@ import React from 'react'
 import { Log, LogsLevel } from '@/types'
 import { RenderValue, normalizeData } from '@/lib/utils/log-render'
 import { Button } from '@/components/ui/button'
+import { tourCardLabel } from '@/lib/utils/tourCardLabel'
 
 type Props = {
   logs: Log[]
@@ -53,7 +54,7 @@ export default function AllLogsTable({ logs, showFullLogsByUser }: Props) {
                 className={`border-l-4 font-medium`}
                 style={{ borderColor: levelColor(raw.level) }}
               >
-                {raw.name}
+                {tourCardLabel(raw.name, raw.data)} {raw.name}
               </TableCell>
               <TableCell className="whitespace-pre-wrap">
                 <div

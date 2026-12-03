@@ -4,6 +4,7 @@ import { useMemo } from 'react'
 import {
   ResponsiveContainer,
   BarChart,
+  ReferenceLine,
   Bar,
   XAxis,
   YAxis,
@@ -24,6 +25,8 @@ type Point = {
 type Props = {
   data: Point[]
   height?: number
+  selectedDay?: string
+  onSelectDay?: (date: string) => void
   barName?: string
   variant?: 'classic' | 'v2'
 }
@@ -32,6 +35,8 @@ export default function NewUserStatChart({
   data,
   height = 300,
   variant = 'classic',
+  selectedDay,
+  onSelectDay,
 }: Props) {
   const chartData = useMemo(
     () =>
@@ -44,10 +49,15 @@ export default function NewUserStatChart({
     [data],
   )
 
+  function selectBar(_: unknown, index: number) {
+    const day = chartData[index]
+    if (day) onSelectDay?.(day.x)
+  }
+
   if (variant === 'v2')
     return (
       <div
-        className="w-full min-w-0"
+        className="w-full min-w-0 [&_svg_:focus:not(:focus-visible)]:outline-none [&_svg:focus:not(:focus-visible)]:outline-none"
         role="img"
         aria-label="Нові користувачі за днями: всі, з дією та без дії"
       >
@@ -97,19 +107,31 @@ export default function NewUserStatChart({
             />
             <Bar
               dataKey="withAction"
+              onClick={onSelectDay ? selectBar : undefined}
               stackId="users"
+              cursor={onSelectDay ? 'pointer' : undefined}
               fill="var(--admin-chart-action)"
               name="З дією"
               maxBarSize={40}
             />
             <Bar
               dataKey="withoutAction"
+              onClick={onSelectDay ? selectBar : undefined}
               stackId="users"
+              cursor={onSelectDay ? 'pointer' : undefined}
               fill="var(--admin-chart-inactive)"
               name="Без дії"
               maxBarSize={40}
               radius={[5, 5, 0, 0]}
             />
+            {selectedDay && (
+              <ReferenceLine
+                x={selectedDay}
+                stroke="var(--admin-brand)"
+                strokeWidth={2}
+                strokeDasharray="3 3"
+              />
+            )}
             <Line
               dataKey="total"
               stroke="var(--admin-brand)"

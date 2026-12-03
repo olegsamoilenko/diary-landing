@@ -9,11 +9,10 @@ export const getLogs = async (
   searchTerm: string | undefined,
   page: number,
   limit: number,
+  profile?: { id: number; event: string | null },
 ) => {
   try {
     const params = new URLSearchParams()
-
-    console.log('searchTerm', searchTerm)
 
     const sd = ymdLocal(startDate)
     const ed = ymdLocal(endDate)
@@ -24,6 +23,10 @@ export const getLogs = async (
     params.set('page', String(page))
     params.set('limit', String(limit))
     params.set('userUuid', String(userUuid))
+    if (profile) {
+      params.set('profileId', String(profile.id))
+      if (profile.event !== null) params.set('event', profile.event)
+    }
     if (searchTerm) {
       params.set('searchTerm', String(searchTerm))
     }
@@ -42,7 +45,6 @@ export const getLogs = async (
     }
 
     const data = await res.json()
-    console.log('getLogs', data)
     return data
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error)

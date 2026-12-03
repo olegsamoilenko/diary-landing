@@ -8,12 +8,14 @@ export default function Pagination({
   isComponent = false,
   onPress,
   searchTermPages,
+  labels = { previous: 'Prev', next: 'Next' },
 }: {
   page: number
   pageCount: number
   isComponent?: boolean
   onPress?: (p: number) => void
   searchTermPages?: number[]
+  labels?: { previous: string; next: string }
 }) {
   const pathname = usePathname()
   const params = useSearchParams()
@@ -43,7 +45,7 @@ export default function Pagination({
   const isSearchTermPage = (p: number) => searchTermPages?.includes(p) ?? false
 
   return (
-    <div className="my-4 flex items-center gap-2">
+    <div className="my-4 flex flex-wrap items-center gap-2">
       {isComponent ? (
         <>
           <Button
@@ -52,7 +54,7 @@ export default function Pagination({
             disabled={prevDisabled}
             onClick={() => handlePressButton(page - 1)}
           >
-            Prev
+            {labels.previous}
           </Button>
 
           {start > 1 && (
@@ -72,6 +74,7 @@ export default function Pagination({
             <Button
               key={p}
               size="sm"
+              aria-current={p === page ? 'page' : undefined}
               variant={p === page ? 'default' : 'ghost'}
               className={
                 isSearchTermPage(p) ? 'font-semibold text-red-400' : undefined
@@ -101,7 +104,7 @@ export default function Pagination({
             disabled={nextDisabled}
             onClick={() => handlePressButton(page + 1)}
           >
-            Next
+            {labels.next}
           </Button>
         </>
       ) : (
@@ -113,9 +116,9 @@ export default function Pagination({
             disabled={prevDisabled}
           >
             {prevDisabled ? (
-              'Prev'
+              labels.previous
             ) : (
-              <Link href={makeHref(page - 1)}>Prev</Link>
+              <Link href={makeHref(page - 1)}>{labels.previous}</Link>
             )}
           </Button>
 
@@ -160,9 +163,9 @@ export default function Pagination({
             disabled={nextDisabled}
           >
             {nextDisabled ? (
-              'Next'
+              labels.next
             ) : (
-              <Link href={makeHref(page + 1)}>Next</Link>
+              <Link href={makeHref(page + 1)}>{labels.next}</Link>
             )}
           </Button>
         </>

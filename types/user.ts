@@ -135,8 +135,15 @@ export type AnalysisCounts = {
   unknown: number
 }
 
+type TourCardFields = { cardNumber?: string | null; cardTotal?: number | null }
+export type JourneyEvent = {
+  name: string
+  step: string | null
+} & TourCardFields
+export type JourneyProgress = { onboarding?: JourneyEvent; tour?: JourneyEvent }
+
 export type NewUsersPageResult = Omit<GetAllUsersResp, 'users'> & {
-  users: AdminUserSummary[]
+  users: (AdminUserSummary & { journeyProgress?: JourneyProgress })[]
 }
 
 export type ReturningUserAction =
@@ -162,6 +169,47 @@ export type ReturningUser = AdminUserSummary & {
 }
 
 export type ReturningUsersSort = 'visit' | 'events'
+
+export type EventCount = { name: string; count: number }
+export type EventStats = {
+  rows: (EventCount & { users: number })[]
+  logRetentionDays: number
+}
+export type EventRanking = {
+  rows: { id: number; count: number; days: number }[]
+  total: number
+  pageCount: number
+}
+
+export type ProfileActivityDay = {
+  date: string
+  visitTimes: string[]
+  uncertainLegacyCount: boolean
+  actions: ReturningUserEvent[]
+  firstPages: { page: string; at: string }[]
+  logCount: number
+  eventCounts?: EventCount[]
+}
+
+export type ProfileActivity = {
+  days: ProfileActivityDay[]
+  logRetentionDays: number
+}
+export type ProfileLogPage = {
+  total?: number
+  limit?: number
+  pageCount?: number
+  rows: (TourCardFields & {
+    step?: string | null
+    id: string
+    ts: string
+    name: string
+    level: string
+    kind: string
+    source: string
+  })[]
+  hasNext: boolean
+}
 
 export type ReturningUsersDayResult = Omit<GetAllUsersResp, 'users'> & {
   users: ReturningUser[]

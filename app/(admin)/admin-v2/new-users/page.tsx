@@ -2,7 +2,14 @@
 
 import { useEffect, useState } from 'react'
 import AdminPageHeader from '@/components/admin/AdminPageHeader'
-import { DatePicker } from '@/components/ui/DatePicker'
+import AdminPeriodFilter from '@/components/admin/AdminPeriodFilter'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -17,25 +24,21 @@ import {
 } from '@/lib/utils/adminDates'
 import type { NewUsersDay, NewUsersPageResult } from '@/types/user'
 
-export default function NewUsersPage() {
-  const [initial] = useState(defaultRegistrationPeriod)
-  const [from, setFrom] = useState<Date | undefined>(initial.from)
-  const [to, setTo] = useState<Date | undefined>(initial.to)
-  const [limit, setLimit] = useState('200')
-  const [period, setPeriod] = useState(() => ({
-    from: dateInputValue(initial.from),
-    to: dateInputValue(initial.to),
-    revision: 0,
-  }))
-  const [pageSize, setPageSize] = useState(200)
+function formatDay(date: string) {
+  return date.split('-').reverse().join('.')
+}
+
+function DailyRegistrations({
+  date,
+  pageSize,
+}: {
+  date: string
+  pageSize: number
+}) {
   const [page, setPage] = useState(1)
   const [result, setResult] = useState<NewUsersPageResult | null>(null)
-  const [days, setDays] = useState<NewUsersDay[] | null>(null)
   const [loading, setLoading] = useState(true)
-  const [chartLoading, setChartLoading] = useState(true)
   const [error, setError] = useState('')
-  const [chartError, setChartError] = useState('')
-  const [formError, setFormError] = useState('')
   const [retry, setRetry] = useState(0)
 
   useEffect(() => {
@@ -43,7 +46,7 @@ export default function NewUsersPage() {
     setLoading(true)
     setError('')
     setResult(null)
-    getNewUsers(period.from, period.to, page, pageSize, controller.signal)
+    getNewUsers(date, date, page, pageSize, controller.signal)
       .then((data) => {
         if (controller.signal.aborted) return
         if (!data || !Array.isArray(data.users))
@@ -61,7 +64,92 @@ export default function NewUsersPage() {
         if (!controller.signal.aborted) setLoading(false)
       })
     return () => controller.abort()
-  }, [period, page, pageSize, retry])
+  }, [date, page, pageSize, retry])
+
+  return (
+    <section
+      aria-label="Таблиця нових користувачів"
+      className="bg-card min-w-0 overflow-hidden rounded-2xl border"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
+        <div>
+          <h2 className="text-lg font-semibold">
+            Реєстрації за {formatDay(date)}
+          </h2>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Найновіші спочатку · розкрийте рядок, щоб переглянути профіль і логи
+          </p>
+          <p className="text-muted-foreground mt-1 text-xs">
+            Записи й чекіни: з аналізом / без аналізу / без ознаки
+          </p>
+        </div>
+        {result && (
+          <span className="text-muted-foreground text-sm tabular-nums">
+            {result.total === 0 ? 0 : (result.page - 1) * result.limit + 1}–
+            {Math.min(result.page * result.limit, result.total)} із{' '}
+            {result.total}
+          </span>
+        )}
+      </div>
+      {loading ? (
+        <p role="status" className="text-muted-foreground p-8 text-center">
+          Завантаження користувачів…
+        </p>
+      ) : error ? (
+        <div role="alert" className="text-destructive p-5">
+          {error}{' '}
+          <Button
+            variant="outline"
+            onClick={() => setRetry((value) => value + 1)}
+          >
+            Повторити
+          </Button>
+        </div>
+      ) : result?.users.length ? (
+        <AllUsersTable
+          key={page}
+          users={result.users}
+          variant="v2"
+          showJourney
+        />
+      ) : (
+        <p className="text-muted-foreground p-8 text-center">
+          Цього дня нових реєстрацій немає.
+        </p>
+      )}
+      {result && result.total > 0 && !loading && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5">
+          <span className="text-muted-foreground text-xs">
+            Сторінка {result.page} з {result.pageCount} · по {result.limit}
+          </span>
+          <Pagination
+            page={result.page}
+            pageCount={result.pageCount}
+            isComponent
+            onPress={setPage}
+          />
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function NewUsersPage() {
+  const [initial] = useState(defaultRegistrationPeriod)
+  const [from, setFrom] = useState<Date | undefined>(initial.from)
+  const [to, setTo] = useState<Date | undefined>(initial.to)
+  const [limit, setLimit] = useState('200')
+  const [period, setPeriod] = useState(() => ({
+    from: dateInputValue(initial.from),
+    to: dateInputValue(initial.to),
+  }))
+  const [pageSize, setPageSize] = useState(200)
+  const [selectedDay, setSelectedDay] = useState('')
+  const [days, setDays] = useState<NewUsersDay[] | null>(null)
+  const [chartLoading, setChartLoading] = useState(true)
+  const [chartError, setChartError] = useState('')
+  const [formError, setFormError] = useState('')
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,6 +172,27 @@ export default function NewUsersPage() {
     return () => controller.abort()
   }, [period, retry])
 
+  function applyPeriod() {
+    const size = Number(limit)
+    if (!from || !to || dateInputValue(from) > dateInputValue(to)) {
+      setFormError(
+        'Вкажіть коректний період: дата від має бути не пізніше дати до.',
+      )
+      return
+    }
+    if (!Number.isSafeInteger(size) || size < 1) {
+      setFormError('Кількість рядків має бути додатним цілим числом.')
+      return
+    }
+    setFormError('')
+    setSelectedDay('')
+    setPageSize(size)
+    setPeriod({
+      from: dateInputValue(from),
+      to: dateInputValue(to),
+    })
+  }
+
   const totals = days?.reduce(
     (sum, day) => ({
       total: sum.total + day.total,
@@ -100,68 +209,29 @@ export default function NewUsersPage() {
   return (
     <div className="space-y-6">
       <AdminPageHeader section="Користувачі" title="Нові користувачі" />
-      <form
-        className="bg-card rounded-2xl border p-5"
-        onSubmit={(event) => {
-          event.preventDefault()
-          const size = Number(limit)
-          if (!from || !to || dateInputValue(from) > dateInputValue(to)) {
-            setFormError(
-              'Вкажіть коректний період: дата від має бути не пізніше дати до.',
-            )
-            return
-          }
-          if (!Number.isSafeInteger(size) || size < 1) {
-            setFormError('Кількість рядків має бути додатним цілим числом.')
-            return
-          }
-          setFormError('')
-          setPage(1)
-          setPageSize(size)
-          setPeriod((previous) => ({
-            from: dateInputValue(from),
-            to: dateInputValue(to),
-            revision: previous.revision + 1,
-          }))
-        }}
+      <AdminPeriodFilter
+        from={from}
+        to={to}
+        onFromChange={setFrom}
+        onToChange={setTo}
+        onApply={applyPeriod}
+        loading={chartLoading}
+        error={formError}
       >
-        <div className="flex flex-wrap items-end gap-4">
-          <DatePicker
-            label="Від"
-            placeholder="Оберіть дату"
-            date={from}
-            setDateAction={setFrom}
+        <div className="space-y-3">
+          <Label htmlFor="new-users-limit">На сторінці</Label>
+          <Input
+            id="new-users-limit"
+            className="w-32"
+            type="number"
+            min={1}
+            step={1}
+            required
+            value={limit}
+            onChange={(event) => setLimit(event.target.value)}
           />
-          <DatePicker
-            label="До"
-            placeholder="Оберіть дату"
-            date={to}
-            setDateAction={setTo}
-          />
-          <div className="space-y-3">
-            <Label htmlFor="new-users-limit">На сторінці</Label>
-            <Input
-              id="new-users-limit"
-              className="w-32"
-              type="number"
-              min={1}
-              step={1}
-              required
-              value={limit}
-              onChange={(event) => setLimit(event.target.value)}
-            />
-          </div>
-          <Button type="submit">Показати</Button>
         </div>
-        <p className="text-muted-foreground mt-4 text-xs">
-          Період реєстрації включно з обома датами · час за Києвом.
-        </p>
-        {formError && (
-          <p role="alert" className="text-destructive mt-3 text-sm">
-            {formError}
-          </p>
-        )}
-      </form>
+      </AdminPeriodFilter>
       <section
         aria-label="Статистика нових користувачів"
         className="bg-card min-w-0 rounded-2xl border p-5 sm:p-6"
@@ -203,7 +273,32 @@ export default function NewUsersPage() {
           </div>
         ) : (
           <>
-            <NewUsersStatChart data={days ?? []} variant="v2" height={320} />
+            <NewUsersStatChart
+              data={days ?? []}
+              variant="v2"
+              height={320}
+              selectedDay={selectedDay}
+              onSelectDay={setSelectedDay}
+            />
+            {!!days?.length && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+                <p className="text-muted-foreground text-sm">
+                  Оберіть стовпчик, щоб переглянути реєстрації за день.
+                </p>
+                <Select value={selectedDay} onValueChange={setSelectedDay}>
+                  <SelectTrigger aria-label="Вибрати день для таблиці">
+                    <SelectValue placeholder="Оберіть день" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {[...days].reverse().map(({ date, total }) => (
+                      <SelectItem key={date} value={date}>
+                        {formatDay(date)} · {total}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
             {totals?.total === 0 && (
               <p className="text-muted-foreground text-center text-sm">
                 За цей період нових користувачів немає.
@@ -216,68 +311,13 @@ export default function NewUsersPage() {
           діалогу або планера. Дія могла відбутися після вибраного періоду.
         </p>
       </section>
-      <section
-        aria-label="Таблиця нових користувачів"
-        className="bg-card min-w-0 overflow-hidden rounded-2xl border"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
-          <div>
-            <h2 className="text-lg font-semibold">Користувачі</h2>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Найновіші спочатку · розкрийте рядок, щоб переглянути профіль і
-              логи
-            </p>
-            <p className="text-muted-foreground mt-1 text-xs">
-              Записи й чекіни: з аналізом / без аналізу / без ознаки
-            </p>
-          </div>
-          {result && (
-            <span className="text-muted-foreground text-sm tabular-nums">
-              {result.total === 0 ? 0 : (result.page - 1) * result.limit + 1}–
-              {Math.min(result.page * result.limit, result.total)} із{' '}
-              {result.total}
-            </span>
-          )}
-        </div>
-        {loading ? (
-          <p role="status" className="text-muted-foreground p-8 text-center">
-            Завантаження користувачів…
-          </p>
-        ) : error ? (
-          <div role="alert" className="text-destructive p-5">
-            {error}{' '}
-            <Button
-              variant="outline"
-              onClick={() => setRetry((value) => value + 1)}
-            >
-              Повторити
-            </Button>
-          </div>
-        ) : result?.users.length ? (
-          <AllUsersTable
-            key={`${period.from}-${period.to}-${page}-${pageSize}-${period.revision}`}
-            users={result.users}
-            variant="v2"
-          />
-        ) : (
-          <p className="text-muted-foreground p-8 text-center">
-            За цей період користувачів немає.
-          </p>
-        )}
-        {result && !loading && (
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5">
-            <span className="text-muted-foreground text-xs">
-              Сторінка {result.page} з {result.pageCount} · по {result.limit}
-            </span>
-            <Pagination
-              page={result.page}
-              pageCount={result.pageCount}
-              isComponent
-              onPress={setPage}
-            />
-          </div>
-        )}
-      </section>
+      {!chartLoading && !chartError && selectedDay && (
+        <DailyRegistrations
+          key={selectedDay}
+          date={selectedDay}
+          pageSize={pageSize}
+        />
+      )}
     </div>
   )
 }

@@ -7,6 +7,8 @@ import type {
   NewUsersDay,
   AdminUserOverview,
   AdminUserProfile,
+  ProfileActivity,
+  ProfileLogPage,
   AdminUserDatasetPage,
   ReturningUsersDayResult,
   ReturningUsersSort,
@@ -120,6 +122,43 @@ export function getAdminUserDataset(
 ) {
   return apiFetch<AdminUserDatasetPage>(
     `/api/users/admin-profile/${userId}/tables/${encodeURIComponent(key)}?page=${page}`,
+    { signal, cache: 'no-store', toastOnError: false },
+  )
+}
+
+export function getProfileActivity(
+  id: number,
+  from: string,
+  to: string,
+  signal: AbortSignal,
+) {
+  return apiFetch<ProfileActivity>(
+    `/api/users/admin-profile/${id}/activity?${new URLSearchParams({ from, to })}`,
+    { signal, cache: 'no-store', toastOnError: false },
+  )
+}
+
+export function getProfileDayLogs(
+  id: number,
+  date: string,
+  mode: 'all' | 'main',
+  page: number,
+  signal: AbortSignal,
+) {
+  return apiFetch<ProfileLogPage>(
+    `/api/users/admin-profile/${id}/activity/logs?${new URLSearchParams({ date, mode, page: String(page), limit: '10' })}`,
+    { signal, cache: 'no-store', toastOnError: false },
+  )
+}
+
+export function getProfileLogDetail(
+  id: number,
+  date: string,
+  logId: string,
+  signal: AbortSignal,
+) {
+  return apiFetch<Record<string, unknown>>(
+    `/api/users/admin-profile/${id}/activity/logs/${encodeURIComponent(logId)}?${new URLSearchParams({ date })}`,
     { signal, cache: 'no-store', toastOnError: false },
   )
 }

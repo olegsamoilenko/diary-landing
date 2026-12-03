@@ -1,8 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import type { FormEvent } from 'react'
 import AdminPageHeader from '@/components/admin/AdminPageHeader'
+import ProfileActivityPanel from '@/components/admin/user-list/ProfileActivityPanel'
 import AllUsersTable from '@/components/admin/admins/AllUsersTable'
 import UserLogs from '@/components/admin/user-list/UserLogs'
 import { Button } from '@/components/ui/button'
@@ -118,7 +120,34 @@ function DatasetRecords({ userId, table }: { userId: number; table: string }) {
   )
 }
 
-function ProfileData({ result }: { result: AdminUserProfile }) {
+type Period = { from: Date; to: Date }
+
+function linkedPeriod(
+  from: string | null,
+  to: string | null,
+): Period | undefined {
+  if (
+    !from ||
+    !to ||
+    from > to ||
+    ![from, to].every(
+      (s) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(s) &&
+        Number.isFinite(Date.parse(s)) &&
+        new Date(s).toISOString().slice(0, 10) === s,
+    )
+  )
+    return undefined
+  return { from: new Date(from + 'T12:00:00'), to: new Date(to + 'T12:00:00') }
+}
+
+function ProfileData({
+  result,
+  period,
+}: {
+  result: AdminUserProfile
+  period?: Period
+}) {
   const [table, setTable] = useState('users')
   const { summary, datasets, profile } = result
   const createdAt = new Date(summary.createdAt)
@@ -134,6 +163,7 @@ function ProfileData({ result }: { result: AdminUserProfile }) {
         </h2>
         <AllUsersTable users={[summary]} variant="v2" expandable={false} />
       </section>
+      <ProfileActivityPanel userId={summary.id} initialPeriod={period} />
       <section
         aria-label="Дані користувача"
         className="bg-card min-w-0 space-y-4 rounded-2xl border p-5"
@@ -166,7 +196,12 @@ function ProfileData({ result }: { result: AdminUserProfile }) {
         )}
       </section>
       <section className="bg-card min-w-0 rounded-2xl border p-5">
-        <UserLogs userUuid={summary.uuid} initialStartDate={createdAt} />
+        <UserLogs
+          profileId={summary.id}
+          userUuid={summary.uuid}
+          initialStartDate={period?.from ?? createdAt}
+          initialEndDate={period?.to}
+        />
       </section>
       <section className="bg-card min-w-0 rounded-2xl border p-5">
         <UserLogs
@@ -180,6 +215,8 @@ function ProfileData({ result }: { result: AdminUserProfile }) {
 }
 
 export default function UserProfilePage() {
+  const params = useSearchParams()
+  const linkedId = params.get('id')
   const [lookup, setLookup] = useState(emptyLookup)
   const [result, setResult] = useState<AdminUserProfile | null>(null)
   const [loading, setLoading] = useState(false)
@@ -188,35 +225,47 @@ export default function UserProfilePage() {
 
   useEffect(() => () => requestRef.current?.abort(), [])
 
-  async function search(event: FormEvent<HTMLFormElement>) {
+  const loadProfile = useCallback(
+    async (criteria: Partial<Record<'id' | 'email' | 'uuid', string>>) => {
+      requestRef.current?.abort()
+      setResult(null)
+      setError('')
+      const controller = new AbortController()
+      requestRef.current = controller
+      setLoading(true)
+      try {
+        const data = await findAdminUserProfile(criteria, controller.signal)
+        if (!data?.summary || !data.profile || !Array.isArray(data.datasets)) {
+          throw new Error('Сервер повернув некоректний профіль.')
+        }
+        if (!controller.signal.aborted) setResult(data)
+      } catch (err) {
+        if (!controller.signal.aborted) setError(getErrorMessage(err))
+      } finally {
+        if (!controller.signal.aborted) setLoading(false)
+      }
+    },
+    [],
+  )
+  useEffect(() => {
+    if (linkedId && /^\d+$/.test(linkedId)) {
+      setLookup({ ...emptyLookup, id: linkedId })
+      void loadProfile({ id: linkedId })
+    }
+  }, [linkedId, loadProfile])
+
+  function search(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    requestRef.current?.abort()
-    setResult(null)
-    setError('')
     const criteria = Object.entries(lookup).filter(([, value]) => value.trim())
     if (criteria.length !== 1) {
+      requestRef.current?.abort()
+      setResult(null)
       setLoading(false)
       setError('Заповніть одне поле пошуку.')
       return
     }
     const [field, value] = criteria[0]
-    const controller = new AbortController()
-    requestRef.current = controller
-    setLoading(true)
-    try {
-      const data = await findAdminUserProfile(
-        { [field]: value.trim() },
-        controller.signal,
-      )
-      if (!data?.summary || !data.profile || !Array.isArray(data.datasets)) {
-        throw new Error('Сервер повернув некоректний профіль.')
-      }
-      if (!controller.signal.aborted) setResult(data)
-    } catch (err) {
-      if (!controller.signal.aborted) setError(getErrorMessage(err))
-    } finally {
-      if (!controller.signal.aborted) setLoading(false)
-    }
+    void loadProfile({ [field]: value.trim() })
   }
 
   return (
@@ -254,7 +303,19 @@ export default function UserProfilePage() {
           Шукаю користувача…
         </p>
       )}
-      {result && <ProfileData key={result.summary.id} result={result} />}
+      {result && (
+        <ProfileData
+          key={[result.summary.id, params.get('from'), params.get('to')].join(
+            '/',
+          )}
+          result={result}
+          period={
+            String(result.summary.id) === linkedId
+              ? linkedPeriod(params.get('from'), params.get('to'))
+              : undefined
+          }
+        />
+      )}
     </div>
   )
 }

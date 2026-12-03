@@ -1,4 +1,22 @@
-import type { PlannerCreatedCounts, User } from '@/types/user'
+import type {
+  PlannerCreatedCounts,
+  ReturningUserAction,
+  User,
+} from '@/types/user'
+
+export const actionNames: Record<ReturningUserAction, string> = {
+  entries: 'Запис',
+  dialogs: 'Репліка в діалозі запису',
+  checkins: 'Чекін',
+  checkinDialogs: 'Репліка в діалозі чекіну',
+  goal: 'Ціль',
+  event: 'Подія в планері',
+  task: 'Завдання',
+  reminder: 'Нагадування',
+  habit: 'Звичка',
+  checklist: 'Чекліст',
+  note: 'Нотатка',
+}
 
 export const plannerCreationColumns: {
   type: keyof PlannerCreatedCounts
