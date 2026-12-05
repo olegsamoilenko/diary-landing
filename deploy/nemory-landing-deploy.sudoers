@@ -1,0 +1,2 @@
+# Only the fixed release helper can run as the application owner, without arguments.
+nemory-landing-deploy ALL=(nemory) NOPASSWD: NOSETENV: /usr/local/bin/deploy-nemory-landing ""
