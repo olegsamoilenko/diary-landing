@@ -38,3 +38,12 @@ jobs:
             -o ConnectTimeout=15 -o StrictHostKeyChecking=yes \
             -o UserKnownHostsFile="$RUNNER_TEMP/nemory-landing-known_hosts" -o GlobalKnownHostsFile=/dev/null \
             nemory-landing-deploy@165.22.194.84 "deploy $GITHUB_SHA"
+
+      - name: Check the public homepage and its language redirect
+        run: |
+          set -euo pipefail
+          result=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code} %{redirect_url}' https://nemoryai.com/)
+          read -r status target <<< "$result"
+          [[ $status =~ ^30[1278]$ && $target =~ ^https://nemoryai\.com/(en|uk|pl|de)$ ]]
+          status=$(curl -sS --max-time 15 -o /dev/null -w '%{http_code}' "$target")
+          [[ $status == 200 ]]

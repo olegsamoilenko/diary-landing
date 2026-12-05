@@ -6,6 +6,22 @@ import { jwtVerify } from 'jose'
 
 const handleI18nRouting = createMiddleware(routing)
 
+// Next.js sees the loopback upstream behind Nginx. Redirects need the site's public origin.
+function withPublicRedirect(response: NextResponse) {
+  const location = response.headers.get('location')
+  if (process.env.NODE_ENV === 'production' && location) {
+    const origin = new URL(
+      process.env.NEXT_PUBLIC_SITE_URL || 'https://nemoryai.com',
+    ).origin
+    const target = new URL(location, origin)
+    response.headers.set(
+      'location',
+      origin + target.pathname + target.search + target.hash,
+    )
+  }
+  return response
+}
+
 const ADMIN_PREFIXES = ['/admin', '/admin-v2']
 const AUTH_PATH = '/admin/auth'
 const LOGIN_PATH = '/admin/login'
@@ -55,13 +71,13 @@ export async function proxy(req: NextRequest) {
       const url = req.nextUrl.clone()
       url.pathname = AUTH_PATH
       url.searchParams.set('next', req.nextUrl.pathname + req.nextUrl.search)
-      return NextResponse.redirect(url)
+      return withPublicRedirect(NextResponse.redirect(url))
     }
 
     return NextResponse.next()
   }
 
-  return handleI18nRouting(req)
+  return withPublicRedirect(handleI18nRouting(req))
 }
 
 export const config = {
